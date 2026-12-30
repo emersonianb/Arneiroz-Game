@@ -757,31 +757,47 @@
       const w = canvas.width / scale;
       const h = canvas.height / scale;
 
-      // Céu em faixas estilo pôr do sol no sertão
+      // Céu em faixas mais suaves estilo pôr do sol no sertão
       const bands = [
-        { y: 0, h: 100, c: '#2d1b69' },
-        { y: 100, h: 85, c: '#6a1b9a' },
-        { y: 185, h: 80, c: '#c2185b' },
-        { y: 265, h: 75, c: '#ef6c00' },
-        { y: 340, h: h, c: '#ffb74d' }
+        { y: 0, h: 48, c: '#1a1040' },
+        { y: 48, h: 44, c: '#2d1b69' },
+        { y: 92, h: 42, c: '#4a1c78' },
+        { y: 134, h: 40, c: '#6a1b9a' },
+        { y: 174, h: 38, c: '#9b1b76' },
+        { y: 212, h: 38, c: '#c2185b' },
+        { y: 250, h: 36, c: '#de4331' },
+        { y: 286, h: 34, c: '#ef6c00' },
+        { y: 320, h: 32, c: '#fb8c00' },
+        { y: 352, h: h, c: '#ffb74d' }
       ];
       bands.forEach(b => {
         ctx.fillStyle = b.c;
         ctx.fillRect(0, b.y, w + 10, b.h);
       });
 
-      // Sol poente com halo quente
-      const sunX = 160 - cameraX * 0.05;
-      ctx.fillStyle = 'rgba(255, 167, 38, 0.28)';
-      ctx.fillRect(sunX - 66, 170, 132, 132);
+      // Estrelinhas discretas no topo do entardecer
+      ctx.fillStyle = 'rgba(255, 248, 225, 0.75)';
+      for (let i = 0; i < 18; i++) {
+        const sx = ((i * 173) - cameraX * 0.02 + w * 2) % (w + 60);
+        const sy = 14 + (i * 29) % 110;
+        const size = (i % 3 === 0) ? 3 : 2;
+        ctx.fillRect(sx, sy, size, size);
+      }
+
+      // Sol poente com halos quentes concêntricos
+      const sunX = 160 - cameraX * 0.04;
+      ctx.fillStyle = 'rgba(255, 138, 101, 0.14)';
+      ctx.fillRect(sunX - 104, 152, 208, 208);
+      ctx.fillStyle = 'rgba(255, 167, 38, 0.24)';
+      ctx.fillRect(sunX - 74, 182, 148, 148);
       ctx.fillStyle = '#ff9800';
-      ctx.fillRect(sunX - 44, 192, 88, 88);
+      ctx.fillRect(sunX - 46, 210, 92, 92);
       ctx.fillStyle = '#ffe082';
-      ctx.fillRect(sunX - 30, 206, 60, 60);
+      ctx.fillRect(sunX - 30, 226, 60, 60);
 
       // Nuvens em parallax (tons rosados e alaranjados do entardecer)
       clouds.forEach(c => {
-        const cx = c.x - cameraX * 0.15;
+        const cx = c.x - cameraX * 0.12;
         ctx.fillStyle = '#ffe0b2';
         ctx.fillRect(cx, c.y, 76 * c.s, 18 * c.s);
         ctx.fillRect(cx + 12 * c.s, c.y - 12 * c.s, 48 * c.s, 14 * c.s);
@@ -792,32 +808,69 @@
       // Pássaros
       ctx.fillStyle = '#1f2937';
       birds.forEach(b => {
-        const bx = b.x - cameraX * 0.25;
+        const bx = b.x - cameraX * 0.2;
         const flap = Math.sin(timeTick * 0.16 + b.phase) * 4;
         ctx.fillRect(bx, b.y, 4, 4);
         ctx.fillRect(bx - 5, b.y - 2 + flap, 5, 3);
         ctx.fillRect(bx + 4, b.y - 2 + flap, 5, 3);
       });
 
-      // Serras distantes (parallax 0.2)
-      ctx.fillStyle = '#5c6bc0';
-      for (let x = -200; x < WORLD_WIDTH; x += 260) {
-        const mx = x - cameraX * 0.2;
+      // Plano 1: Cordilheira bem distante (tom lilás atmosférico, parallax 0.1)
+      for (let x = -260; x < WORLD_WIDTH; x += 320) {
+        const mx = x - cameraX * 0.1;
+        ctx.fillStyle = '#5e3570';
         ctx.beginPath();
         ctx.moveTo(mx, 440);
-        ctx.lineTo(mx + 130, 260);
-        ctx.lineTo(mx + 260, 440);
+        ctx.lineTo(mx + 150, 225);
+        ctx.lineTo(mx + 320, 440);
+        ctx.fill();
+        // Face iluminada pelo sol poente
+        ctx.fillStyle = '#7e4884';
+        ctx.beginPath();
+        ctx.moveTo(mx, 440);
+        ctx.lineTo(mx + 150, 225);
+        ctx.lineTo(mx + 135, 440);
         ctx.fill();
       }
 
-      // Morros da caatinga (parallax 0.4)
-      ctx.fillStyle = '#2e7d32';
+      // Neblina quente suave entre as serras distantes e médias
+      ctx.fillStyle = 'rgba(255, 167, 38, 0.18)';
+      ctx.fillRect(0, 325, w + 10, 120);
+
+      // Plano 2: Serras intermediárias (tom azul-arroxeado com luz coral, parallax 0.22)
+      for (let x = -220; x < WORLD_WIDTH; x += 260) {
+        const mx = x - cameraX * 0.22;
+        ctx.fillStyle = '#3c3a6e';
+        ctx.beginPath();
+        ctx.moveTo(mx, 445);
+        ctx.lineTo(mx + 125, 270);
+        ctx.lineTo(mx + 260, 445);
+        ctx.fill();
+        // Lado voltado para o sol
+        ctx.fillStyle = '#5c4b82';
+        ctx.beginPath();
+        ctx.moveTo(mx, 445);
+        ctx.lineTo(mx + 125, 270);
+        ctx.lineTo(mx + 110, 445);
+        ctx.fill();
+        // Borda quente do pôr do sol no topo
+        ctx.fillStyle = 'rgba(255, 183, 77, 0.45)';
+        ctx.fillRect(mx + 118, 270, 12, 4);
+      }
+
+      // Neblina atmosférica sutil antes da caatinga
+      ctx.fillStyle = 'rgba(255, 138, 101, 0.16)';
+      ctx.fillRect(0, 360, w + 10, 90);
+
+      // Plano 3: Morros da caatinga (verde profundo com sombra e topo iluminado, parallax 0.4)
       for (let x = -150; x < WORLD_WIDTH; x += 220) {
         const hx = x - cameraX * 0.4;
-        ctx.fillRect(hx, 375, 220, 120);
-        ctx.fillStyle = '#388e3c';
-        ctx.fillRect(hx + 24, 355, 160, 28);
-        ctx.fillStyle = '#2e7d32';
+        ctx.fillStyle = '#1b4332';
+        ctx.fillRect(hx, 378, 220, 120);
+        ctx.fillStyle = '#2d6a4f';
+        ctx.fillRect(hx + 24, 358, 160, 28);
+        ctx.fillStyle = '#40916c';
+        ctx.fillRect(hx + 24, 358, 110, 8);
       }
     }
 
