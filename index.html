@@ -86,8 +86,8 @@
         🎒
       </div>
       <div class="leading-tight">
-        <div class="pixel-font text-[10px] text-amber-300">PÁG. 1 / 5</div>
-        <div class="text-lg tracking-wide text-white">Ponte, Barragem & Entrada</div>
+        <div id="hudPageLabel" class="pixel-font text-[10px] text-amber-300">PÁG. 1 / 5</div>
+        <div id="hudPageTitle" class="text-lg tracking-wide text-white">Ponte, Barragem & Entrada</div>
         <div class="flex items-center gap-1 text-xs text-red-400">
           <span>❤️❤️❤️</span>
           <span class="ml-1 text-amber-200" id="coinHud">🪙 0/5</span>
@@ -185,14 +185,14 @@
         <button id="closeMapBtn" class="pixel-btn bg-rose-500 px-2.5 py-1 text-sm font-bold text-white">✕</button>
       </div>
       <div class="mt-4 space-y-2.5 text-xl">
-        <div class="flex items-center justify-between rounded-lg border-2 border-amber-300 bg-amber-400/20 px-3 py-2">
+        <button id="mapGoP1" class="flex w-full items-center justify-between rounded-lg border-2 border-amber-300 bg-amber-400/20 px-3 py-2 text-left transition hover:bg-amber-400/30">
           <span><b>Pág. 1</b> — Ponte, Barragem, Balneário & Letreiro</span>
-          <span class="pixel-font text-[8px] text-emerald-300">AQUI</span>
-        </div>
-        <div class="flex items-center justify-between rounded-lg border-2 border-white/20 bg-white/5 px-3 py-2 text-white/75">
-          <span><b>Pág. 2</b> — Posto & Rádio</span>
-          <span class="pixel-font text-[8px] text-amber-200">EM BREVE</span>
-        </div>
+          <span id="mapStatusP1" class="pixel-font text-[8px] text-emerald-300">AQUI</span>
+        </button>
+        <button id="mapGoP2" class="flex w-full items-center justify-between rounded-lg border-2 border-emerald-400/70 bg-emerald-500/15 px-3 py-2 text-left transition hover:bg-emerald-500/30">
+          <span><b>Pág. 2</b> — Posto & Rádio 87,9 FM</span>
+          <span id="mapStatusP2" class="pixel-font text-[8px] text-sky-300">IR →</span>
+        </button>
         <div class="flex items-center justify-between rounded-lg border-2 border-white/20 bg-white/5 px-3 py-2 text-white/75">
           <span><b>Pág. 3</b> — Escola Maria Angelina Petrola</span>
           <span class="pixel-font text-[8px] text-amber-200">EM BREVE</span>
@@ -321,26 +321,32 @@
     let timeTick = 0;
     let reachedEnd = false;
     let activePoiId = null;
+    let currentPage = 1;
 
-    // Plataformas (ordem invertida: Esquerda = Ponte/Barragem, Direita = Balneário/Letreiro)
-    const platforms = [
-      // Ponte de concreto inicial (esquerda)
+    // Plataformas da Página 1 (Esquerda = Ponte/Barragem, Direita = Balneário/Letreiro)
+    const platformsP1 = [
       { x: 0, y: 405, w: 340, h: 24, type: 'bridge' },
-      // Pilares/pedras do sangradouro da barragem sobre a água
       { x: 390, y: 458, w: 120, h: 26, type: 'stone' },
       { x: 560, y: 446, w: 130, h: 28, type: 'stone' },
       { x: 740, y: 456, w: 120, h: 26, type: 'stone' },
-      // Margem sólida: Balneário + Calçadão EU ❤️ ARNEIROZ
       { x: 910, y: BASE_GROUND_Y, w: 1320, h: 180, type: 'ground' }
     ];
 
-    // Zonas de água perigosa (se cair aqui, morre e recomeça)
-    const waterZones = [
-      { x: 0, w: 910 }
+    // Plataformas da Página 2 (Av. Cel. Virgílio Távora: toda asfaltada e sólida)
+    const platformsP2 = [
+      { x: 0, y: BASE_GROUND_Y, w: WORLD_WIDTH, h: 180, type: 'asphalt' },
+      // Pequeno degrau/teto do canteiro central e cobertura para brincar de pular
+      { x: 1020, y: 425, w: 120, h: 18, type: 'stone' }
     ];
 
-    // Moedas colecionáveis
-    const coins = [
+    let platforms = platformsP1;
+
+    // Zonas de água perigosa (apenas na Página 1)
+    const waterZonesP1 = [{ x: 0, w: 910 }];
+    let waterZones = waterZonesP1;
+
+    // Moedas da Página 1
+    const coinsP1 = [
       { x: 240, y: 350, collected: false },
       { x: 450, y: 395, collected: false },
       { x: 625, y: 375, collected: false },
@@ -348,8 +354,19 @@
       { x: 1680, y: 385, collected: false }
     ];
 
-    // Pontos de interesse (caixinhas suspensas clicáveis)
-    const pois = [
+    // Moedas da Página 2
+    const coinsP2 = [
+      { x: 320, y: 405, collected: false },
+      { x: 640, y: 380, collected: false },
+      { x: 1080, y: 365, collected: false },
+      { x: 1470, y: 395, collected: false },
+      { x: 1820, y: 385, collected: false }
+    ];
+
+    let coins = coinsP1;
+
+    // POIs da Página 1
+    const poisP1 = [
       {
         id: 'ponte',
         x: 165,
@@ -393,76 +410,131 @@
         icon: '➡️',
         badge: '→',
         title: 'Seguir para a Página 2',
-        text: 'Pronto para continuar o passeio? Na próxima página vamos explorar o Posto e a Rádio de Arneiroz!',
+        text: 'Pronto para continuar o passeio? Na próxima página vamos explorar o Posto e a Rádio 87,9 FM de Arneiroz!',
         isNext: true
       }
     ];
 
-    // Partículas de splash na água / brilho de moeda
+    // POIs da Página 2 (Av. Cel. Virgílio Távora: Posto à esquerda, Rádio 87,9 à direita)
+    const poisP2 = [
+      {
+        id: 'voltarP1',
+        x: 95,
+        y: 355,
+        icon: '⬅️',
+        badge: '←',
+        title: 'Voltar para Página 1',
+        text: 'Deseja voltar para a Ponte, Barragem e o letreiro EU ❤️ ARNEIROZ?',
+        isPrev: true
+      },
+      {
+        id: 'avenida',
+        x: 1080,
+        y: 355,
+        icon: '🛣️',
+        badge: 'i',
+        title: 'Av. Cel. Virgílio Távora',
+        text: 'Uma das principais avenidas de Arneiroz, com o canteiro central de pedras portuguesas, árvores jovens e movimento constante.'
+      },
+      {
+        id: 'radio',
+        x: 1620,
+        y: 285,
+        icon: '📻',
+        badge: 'i',
+        title: 'Rádio 87,9 FM',
+        text: 'A voz de Arneiroz! Sintonize em 87,9 FM para acompanhar notícias locais, recados da comunidade e a boa música do sertão.'
+      },
+      {
+        id: 'seguirP3',
+        x: 2040,
+        y: 355,
+        icon: '➡️',
+        badge: '→',
+        title: 'Próxima Parada: Página 3',
+        text: 'Em breve seguiremos para a Escola Maria Angelina Petrola! Me avise no chat quando quiser criar a Página 3.',
+        isNextP3: true
+      }
+    ];
+
+    let pois = poisP1;
+
+    // =========================================================
+    // CENÁRIO AMBIENTE (NUVENS, PÁSSAROS E PARTÍCULAS)
+    // =========================================================
+    const clouds = [
+      { x: 120, y: 78, s: 1.0, spd: 0.22 },
+      { x: 480, y: 112, s: 0.85, spd: 0.16 },
+      { x: 920, y: 68, s: 1.15, spd: 0.2 },
+      { x: 1420, y: 102, s: 0.9, spd: 0.18 },
+      { x: 1860, y: 74, s: 1.05, spd: 0.24 }
+    ];
+    const birds = [
+      { x: 260, y: 140, spd: 0.7, phase: 0 },
+      { x: 300, y: 156, spd: 0.72, phase: 1.2 },
+      { x: 1120, y: 125, spd: 0.65, phase: 2.1 },
+      { x: 1580, y: 148, spd: 0.75, phase: 0.6 }
+    ];
     const particles = [];
 
-    // Nuvens e pássaros no céu
-    const clouds = [
-      { x: 120, y: 75, s: 1.0, spd: 0.18 },
-      { x: 480, y: 110, s: 0.85, spd: 0.14 },
-      { x: 890, y: 65, s: 1.2, spd: 0.2 },
-      { x: 1340, y: 95, s: 0.9, spd: 0.16 },
-      { x: 1760, y: 70, s: 1.1, spd: 0.17 }
-    ];
-
-    const birds = [
-      { x: 300, y: 130, spd: 0.9, phase: 0 },
-      { x: 750, y: 105, spd: 1.1, phase: 1.8 },
-      { x: 1220, y: 145, spd: 0.8, phase: 3.1 }
-    ];
-
     // =========================================================
-    // CONTROLES (TECLADO, BOTÕES DE TOQUE & CLIQUE DIRETO NA TELA)
+    // TELA CHEIA / REDIMENSIONAMENTO & CONTROLES
     // =========================================================
-    const keys = { left: false, right: false, jump: false };
-    let pointerActive = false;
-    let pointerTargetX = null;
+    function getScale() {
+      return Math.max(0.6, canvas.height / 640);
+    }
 
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    document.getElementById('fullscreenBtn').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    const keys = { left: false, right: false };
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
-      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+      if (['ArrowLeft', 'a', 'A'].includes(e.key)) keys.left = true;
+      if (['ArrowRight', 'd', 'D'].includes(e.key)) keys.right = true;
+      if (['ArrowUp', 'w', 'W', ' '].includes(e.key)) {
+        e.preventDefault();
         if (player.grounded && !player.dead) {
           player.vy = JUMP_FORCE;
           player.grounded = false;
           playTone(460, 0.1, 'square', 0.04);
         }
-        keys.jump = true;
       }
     });
-
     window.addEventListener('keyup', (e) => {
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
-      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.jump = false;
+      if (['ArrowLeft', 'a', 'A'].includes(e.key)) keys.left = false;
+      if (['ArrowRight', 'd', 'D'].includes(e.key)) keys.right = false;
     });
 
-    // Clique / toque direto no canvas para andar e pular
+    let pointerActive = false;
+    let pointerTargetX = null;
+
     function handleCanvasPointer(clientX, clientY) {
       if (player.dead) return;
       const scale = getScale();
       const worldX = (clientX / scale) + cameraX;
       const worldY = clientY / scale;
-
-      pointerTargetX = worldX;
       pointerActive = true;
-
-      // Se clicar/tocar na parte superior (acima do personagem), pula!
-      if (worldY < player.y - 25 && player.grounded) {
+      pointerTargetX = worldX;
+      if (worldY < player.y - 20 && player.grounded) {
         player.vy = JUMP_FORCE;
         player.grounded = false;
         playTone(460, 0.1, 'square', 0.04);
       }
     }
 
-    canvas.addEventListener('mousedown', (e) => {
-      handleCanvasPointer(e.clientX, e.clientY);
-    });
+    canvas.addEventListener('mousedown', (e) => handleCanvasPointer(e.clientX, e.clientY));
     canvas.addEventListener('mousemove', (e) => {
       if (pointerActive) {
         const scale = getScale();
@@ -554,12 +626,33 @@
     });
 
     document.getElementById('mapBtn').addEventListener('click', () => {
+      updateMapUI();
       mapModal.classList.remove('hidden');
       mapModal.classList.add('flex');
     });
     document.getElementById('closeMapBtn').addEventListener('click', () => {
       mapModal.classList.add('hidden');
       mapModal.classList.remove('flex');
+    });
+
+    function updateMapUI() {
+      const s1 = document.getElementById('mapStatusP1');
+      const s2 = document.getElementById('mapStatusP2');
+      s1.textContent = currentPage === 1 ? 'AQUI' : 'IR →';
+      s1.className = 'pixel-font text-[8px] ' + (currentPage === 1 ? 'text-emerald-300' : 'text-sky-300');
+      s2.textContent = currentPage === 2 ? 'AQUI' : 'IR →';
+      s2.className = 'pixel-font text-[8px] ' + (currentPage === 2 ? 'text-emerald-300' : 'text-sky-300');
+    }
+
+    document.getElementById('mapGoP1').addEventListener('click', () => {
+      mapModal.classList.add('hidden');
+      mapModal.classList.remove('flex');
+      loadPage(1);
+    });
+    document.getElementById('mapGoP2').addEventListener('click', () => {
+      mapModal.classList.add('hidden');
+      mapModal.classList.remove('flex');
+      loadPage(2);
     });
 
     function openPoiPopup(poi) {
@@ -571,7 +664,15 @@
       popupIcon.textContent = poi.icon;
       popupTitle.textContent = poi.title;
       popupText.textContent = poi.text;
+      const nextBtn = document.getElementById('popupNextBtn');
       if (poi.isNext) {
+        nextBtn.textContent = 'IR PARA PÁG. 2 →';
+        nextBtn.onclick = () => { closePoiPopup(); loadPage(2); };
+        popupActionRow.classList.remove('hidden');
+        popupActionRow.classList.add('flex');
+      } else if (poi.isPrev) {
+        nextBtn.textContent = '← VOLTAR PÁG. 1';
+        nextBtn.onclick = () => { closePoiPopup(); loadPage(1); };
         popupActionRow.classList.remove('hidden');
         popupActionRow.classList.add('flex');
       } else {
@@ -590,7 +691,6 @@
     }
 
     document.getElementById('closePopupBtn').addEventListener('click', closePoiPopup);
-    document.getElementById('popupNextBtn').addEventListener('click', showNextPageModal);
 
     function showNextPageModal() {
       closePoiPopup();
@@ -612,19 +712,14 @@
     document.getElementById('goPage2Btn').addEventListener('click', () => {
       nextPageModal.classList.add('hidden');
       nextPageModal.classList.remove('flex');
-      openPoiPopup({
-        id: 'p2info',
-        icon: '🚧',
-        title: 'Página 2 em Construção',
-        text: 'Me avise no chat para começarmos agora a Página 2: Posto & Rádio de Arneiroz!'
-      });
+      loadPage(2);
     });
 
     document.getElementById('retryBtn').addEventListener('click', resetPlayer);
 
     function resetPlayer() {
-      player.x = 110;
-      player.y = 350;
+      player.x = currentPage === 1 ? 110 : 120;
+      player.y = currentPage === 1 ? 350 : BASE_GROUND_Y - player.h;
       player.vx = 0;
       player.vy = 0;
       player.dead = false;
@@ -637,68 +732,85 @@
     }
 
     // Cria as caixinhas suspensas DOM sobre cada ponto de interesse
-    const pinElements = pois.map((poi) => {
-      const btn = document.createElement('button');
-      btn.className = 'floating-pin pointer-events-auto pixel-btn flex items-center gap-1 px-2.5 py-1 text-sm font-bold ' +
-        (poi.isNext ? 'bg-emerald-400 text-stone-950' : 'bg-amber-300 text-stone-950 hover:bg-amber-200');
-      btn.innerHTML = `<span class="pixel-font text-[9px]">${poi.badge}</span><span class="hidden sm:inline">${poi.icon}</span>`;
-      btn.title = poi.title;
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openPoiPopup(poi);
+    let pinElements = [];
+    function rebuildPoiPins() {
+      poiPinsLayer.innerHTML = '';
+      pinElements = pois.map((poi) => {
+        const btn = document.createElement('button');
+        btn.className = 'floating-pin pointer-events-auto pixel-btn flex items-center gap-1 px-2.5 py-1 text-sm font-bold ' +
+          ((poi.isNext || poi.isPrev) ? 'bg-emerald-400 text-stone-950' : 'bg-amber-300 text-stone-950 hover:bg-amber-200');
+        btn.innerHTML = `<span class="pixel-font text-[9px]">${poi.badge}</span><span class="hidden sm:inline">${poi.icon}</span>`;
+        btn.title = poi.title;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openPoiPopup(poi);
+        });
+        btn.addEventListener('touchstart', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          openPoiPopup(poi);
+        }, { passive: false });
+        poiPinsLayer.appendChild(btn);
+        return { poi, el: btn };
       });
-      btn.addEventListener('touchstart', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        openPoiPopup(poi);
-      }, { passive: false });
-      poiPinsLayer.appendChild(btn);
-      return { poi, el: btn };
-    });
-
-    // =========================================================
-    // RESPONSIVIDADE E ESCALA DO CANVAS
-    // =========================================================
-    function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resizeCanvas);
-    resizeCanvas();
-
-    function getScale() {
-      // Ajusta para o chão e o céu sempre caberem bem em qualquer tela
-      return Math.max(canvas.height / 600, 0.72);
     }
 
-    // =========================================================
-    // ATUALIZAÇÃO DA FÍSICA E DO JOGO
-    // =========================================================
+    function loadPage(pageNum) {
+      currentPage = pageNum;
+      reachedEnd = false;
+      closePoiPopup();
+      if (pageNum === 1) {
+        platforms = platformsP1;
+        waterZones = waterZonesP1;
+        coins = coinsP1;
+        pois = poisP1;
+        document.getElementById('hudPageLabel').textContent = 'PÁG. 1 / 5';
+        document.getElementById('hudPageTitle').textContent = 'Ponte, Barragem & Entrada';
+      } else {
+        platforms = platformsP2;
+        waterZones = [];
+        coins = coinsP2;
+        pois = poisP2;
+        document.getElementById('hudPageLabel').textContent = 'PÁG. 2 / 5';
+        document.getElementById('hudPageTitle').textContent = 'Posto & Rádio 87,9 FM';
+      }
+      resetPlayer();
+      cameraX = 0;
+      rebuildPoiPins();
+      updateMapUI();
+      playTone(587, 0.08, 'triangle', 0.05);
+      setTimeout(() => playTone(880, 0.12, 'triangle', 0.05), 80);
+    }
+
+    rebuildPoiPins();
+
     function triggerWaterDeath() {
       if (player.dead) return;
       player.dead = true;
       playTone(180, 0.25, 'sawtooth', 0.06);
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 18; i++) {
         particles.push({
           x: player.x + player.w / 2,
           y: WATER_Y,
-          vx: (Math.random() - 0.5) * 8,
-          vy: -Math.random() * 8 - 2,
-          size: 4 + Math.random() * 6,
-          life: 40 + Math.random() * 20,
-          color: i % 2 === 0 ? '#e0f7fa' : '#4fc3f7'
+          vx: (Math.random() - 0.5) * 7,
+          vy: -Math.random() * 7 - 2,
+          size: 5,
+          life: 32,
+          color: i % 2 === 0 ? '#e0f7fa' : '#38bdf8'
         });
       }
       setTimeout(() => {
         gameOverModal.classList.remove('hidden');
         gameOverModal.classList.add('flex');
-      }, 420);
+      }, 320);
     }
 
+    // =========================================================
+    // LOOP DE ATUALIZAÇÃO (FÍSICA & CÂMERA)
+    // =========================================================
     function update() {
       timeTick += 1;
 
-      // Movimento de nuvens e pássaros
       clouds.forEach(c => {
         c.x -= c.spd;
         if (c.x < -160) c.x = WORLD_WIDTH + 100;
@@ -708,7 +820,6 @@
         if (b.x > WORLD_WIDTH + 80) b.x = -60;
       });
 
-      // Atualiza partículas
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx;
@@ -789,7 +900,7 @@
         document.getElementById('coinHud').textContent = `🪙 ${collectedCount}/${coins.length}`;
 
         // Passou da placa EU ❤️ ARNEIROZ -> vai para Página 2
-        if (player.x > 1995 && !reachedEnd) {
+        if (currentPage === 1 && player.x > 1995 && !reachedEnd) {
           reachedEnd = true;
           showNextPageModal();
         }
@@ -878,176 +989,293 @@
         ctx.lineTo(mx + 320, 440);
         ctx.fill();
         // Face iluminada pelo sol poente
-        ctx.fillStyle = '#7e4884';
+        ctx.fillStyle = '#8e446b';
         ctx.beginPath();
-        ctx.moveTo(mx, 440);
-        ctx.lineTo(mx + 150, 225);
-        ctx.lineTo(mx + 135, 440);
+        ctx.moveTo(mx + 150, 225);
+        ctx.lineTo(mx + 210, 440);
+        ctx.lineTo(mx + 320, 440);
         ctx.fill();
       }
 
-      // Neblina quente suave entre as serras distantes e médias
-      ctx.fillStyle = 'rgba(255, 167, 38, 0.18)';
-      ctx.fillRect(0, 325, w + 10, 120);
-
-      // Plano 2: Serras intermediárias (tom azul-arroxeado com luz coral, parallax 0.22)
-      for (let x = -220; x < WORLD_WIDTH; x += 260) {
-        const mx = x - cameraX * 0.22;
-        ctx.fillStyle = '#3c3a6e';
+      // Plano 2: Serras intermediárias (parallax 0.2)
+      for (let x = -220; x < WORLD_WIDTH; x += 280) {
+        const mx = x - cameraX * 0.2;
+        ctx.fillStyle = '#3b285c';
         ctx.beginPath();
-        ctx.moveTo(mx, 445);
-        ctx.lineTo(mx + 125, 270);
-        ctx.lineTo(mx + 260, 445);
+        ctx.moveTo(mx, 480);
+        ctx.lineTo(mx + 130, 290);
+        ctx.lineTo(mx + 280, 480);
         ctx.fill();
-        // Lado voltado para o sol
-        ctx.fillStyle = '#5c4b82';
-        ctx.beginPath();
-        ctx.moveTo(mx, 445);
-        ctx.lineTo(mx + 125, 270);
-        ctx.lineTo(mx + 110, 445);
-        ctx.fill();
-        // Borda quente do pôr do sol no topo
-        ctx.fillStyle = 'rgba(255, 183, 77, 0.45)';
-        ctx.fillRect(mx + 118, 270, 12, 4);
       }
 
-      // Neblina atmosférica sutil antes da caatinga
-      ctx.fillStyle = 'rgba(255, 138, 101, 0.16)';
-      ctx.fillRect(0, 360, w + 10, 90);
+      // Névoa atmosférica quente entre planos
+      ctx.fillStyle = 'rgba(255, 167, 38, 0.12)';
+      ctx.fillRect(0, 355, w + 10, 140);
 
-      // Plano 3: Morros da caatinga (verde profundo com sombra e topo iluminado, parallax 0.4)
-      for (let x = -150; x < WORLD_WIDTH; x += 220) {
-        const hx = x - cameraX * 0.4;
-        ctx.fillStyle = '#1b4332';
-        ctx.fillRect(hx, 378, 220, 120);
-        ctx.fillStyle = '#2d6a4f';
-        ctx.fillRect(hx + 24, 358, 160, 28);
-        ctx.fillStyle = '#40916c';
-        ctx.fillRect(hx + 24, 358, 110, 8);
+      // Plano 3: Morros da caatinga (parallax 0.35)
+      for (let x = -180; x < WORLD_WIDTH; x += 240) {
+        const mx = x - cameraX * 0.35;
+        ctx.fillStyle = '#263238';
+        ctx.fillRect(mx, 415, 180, 120);
+        ctx.fillRect(mx + 28, 392, 124, 30);
+        ctx.fillStyle = '#2e7d32';
+        ctx.fillRect(mx + 34, 392, 112, 8);
       }
     }
 
-    function drawTree(x, y, size = 1) {
-      // Tronco detalhado
-      ctx.fillStyle = '#4e342e';
-      ctx.fillRect(x - 10 * size, y - 64 * size, 20 * size, 64 * size);
-      ctx.fillStyle = '#6d4c41';
-      ctx.fillRect(x - 4 * size, y - 64 * size, 8 * size, 64 * size);
-
-      // Copa em múltiplos tons de verde
+    function drawTree(x, groundY, s = 1) {
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(x - 8 * s, groundY - 62 * s, 16 * s, 62 * s);
       ctx.fillStyle = '#1b5e20';
-      ctx.fillRect(x - 44 * size, y - 106 * size, 88 * size, 48 * size);
+      ctx.fillRect(x - 42 * s, groundY - 108 * s, 84 * s, 54 * s);
       ctx.fillStyle = '#2e7d32';
-      ctx.fillRect(x - 38 * size, y - 122 * size, 76 * size, 52 * size);
+      ctx.fillRect(x - 36 * s, groundY - 122 * s, 72 * s, 46 * s);
       ctx.fillStyle = '#4caf50';
-      ctx.fillRect(x - 28 * size, y - 116 * size, 42 * size, 24 * size);
-      ctx.fillStyle = '#81c784';
-      ctx.fillRect(x - 20 * size, y - 110 * size, 18 * size, 10 * size);
+      ctx.fillRect(x - 24 * s, groundY - 126 * s, 42 * s, 20 * s);
     }
 
     function drawWorldScenery() {
-      // Árvores ao fundo (Balneário e entrada)
-      [960, 1120, 1280, 1460, 1840, 2000].forEach((tx, idx) => {
-        drawTree(tx, BASE_GROUND_Y, idx % 2 === 0 ? 1.0 : 0.85);
+      // Árvores do Balneário e Entrada
+      [1010, 1340, 1490, 1840, 2120].forEach((tx, idx) => {
+        drawTree(tx, BASE_GROUND_Y, idx % 2 === 0 ? 0.95 : 0.78);
       });
 
-      // Prédio / Quiosque do Balneário
-      const bx = 1070;
-      ctx.fillStyle = '#5d4037';
-      ctx.fillRect(bx, BASE_GROUND_Y - 125, 190, 125);
-      ctx.fillStyle = '#fff8e1';
-      ctx.fillRect(bx + 10, BASE_GROUND_Y - 95, 170, 95);
-      // Telhado de telha colonial
-      ctx.fillStyle = '#bf360c';
-      ctx.fillRect(bx - 16, BASE_GROUND_Y - 135, 222, 26);
-      ctx.fillStyle = '#e64a19';
-      ctx.fillRect(bx - 10, BASE_GROUND_Y - 142, 210, 10);
-      // Porta e janelas
-      ctx.fillStyle = '#3e2723';
-      ctx.fillRect(bx + 76, BASE_GROUND_Y - 58, 38, 58);
-      ctx.fillStyle = '#4fc3f7';
-      ctx.fillRect(bx + 26, BASE_GROUND_Y - 62, 34, 28);
-      ctx.fillRect(bx + 130, BASE_GROUND_Y - 62, 34, 28);
-      // Plaquinha
+      // Barraca / Quiosque do Balneário
+      const bx = 1090;
+      const by = BASE_GROUND_Y;
+      ctx.fillStyle = '#795548';
+      ctx.fillRect(bx + 12, by - 78, 10, 78);
+      ctx.fillRect(bx + 118, by - 78, 10, 78);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(bx - 10, by - 96, 160, 22);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(bx - 4, by - 108, 148, 14);
       ctx.fillStyle = '#19121c';
-      ctx.fillRect(bx + 42, BASE_GROUND_Y - 118, 106, 22);
-      ctx.fillStyle = '#fde047';
-      ctx.font = 'bold 16px VT323';
-      ctx.fillText('BALNEÁRIO', bx + 62, BASE_GROUND_Y - 102);
+      ctx.fillRect(bx + 22, by - 46, 96, 26);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 8px "Press Start 2P"';
+      ctx.fillText('BALNEARIO', bx + 28, by - 30);
 
-      // Postes de iluminação
-      [1495, 1785].forEach(px => {
-        ctx.fillStyle = '#546e7a';
-        ctx.fillRect(px, BASE_GROUND_Y - 165, 8, 165);
-        ctx.fillStyle = '#eceff1';
-        ctx.fillRect(px - 14, BASE_GROUND_Y - 168, 36, 6);
-        ctx.fillStyle = '#fff59d';
-        ctx.fillRect(px - 14, BASE_GROUND_Y - 162, 10, 6);
-        ctx.fillRect(px + 12, BASE_GROUND_Y - 162, 10, 6);
-      });
-
-      // Letreiro icônico: EU ❤️ ARNEIROZ — TERRA DA PAZ
-      const lx = 1430;
+      // Letreiro EU ❤️ ARNEIROZ — TERRA DA PAZ
+      const lx = 1480;
       const ly = BASE_GROUND_Y;
-      // Base escura
-      ctx.fillStyle = '#263238';
-      ctx.fillRect(lx, ly - 44, 440, 44);
       ctx.fillStyle = '#37474f';
-      ctx.fillRect(lx, ly - 44, 440, 8);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 18px "Press Start 2P"';
-      ctx.fillText('TERRA DA PAZ', lx + 112, ly - 14);
+      ctx.fillRect(lx, ly - 30, 360, 30);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 10px "Press Start 2P"';
+      ctx.fillText('TERRA DA PAZ', lx + 112, ly - 10);
 
       const letters = [
-        { ch: 'E', c: '#22c55e', x: 10 },
-        { ch: 'U', c: '#facc15', x: 52 },
-        { ch: '❤', c: '#ef4444', x: 100 },
-        { ch: 'A', c: '#22c55e', x: 152 },
-        { ch: 'R', c: '#3b82f6', x: 194 },
-        { ch: 'N', c: '#f97316', x: 236 },
-        { ch: 'E', c: '#f472b6', x: 278 },
-        { ch: 'I', c: '#3b82f6', x: 320 },
-        { ch: 'R', c: '#ef4444', x: 344 },
-        { ch: 'O', c: '#f8fafc', x: 382 },
-        { ch: 'Z', c: '#ec4899', x: 416 }
+        { ch: 'E', c: '#22c55e', x: 8 },
+        { ch: 'U', c: '#facc15', x: 36 },
+        { ch: '♥', c: '#ef4444', x: 68 },
+        { ch: 'A', c: '#22c55e', x: 102 },
+        { ch: 'R', c: '#3b82f6', x: 132 },
+        { ch: 'N', c: '#f97316', x: 162 },
+        { ch: 'E', c: '#f472b6', x: 192 },
+        { ch: 'I', c: '#38bdf8', x: 222 },
+        { ch: 'R', c: '#ef4444', x: 244 },
+        { ch: 'O', c: '#f8fafc', x: 274 },
+        { ch: 'Z', c: '#ec4899', x: 306 }
       ];
-      ctx.font = 'bold 34px "Press Start 2P"';
+      ctx.font = 'bold 24px "Press Start 2P"';
       letters.forEach(l => {
-        ctx.fillStyle = '#111827';
-        ctx.fillText(l.ch, lx + l.x + 3, ly - 52);
-        ctx.fillStyle = l.c;
-        ctx.fillText(l.ch, lx + l.x, ly - 55);
-      });
-
-      // Balizadores coloridos na frente do letreiro
-      const bollards = [
-        { x: 1470, c: '#facc15' },
-        { x: 1580, c: '#ef4444' },
-        { x: 1690, c: '#22c55e' },
-        { x: 1800, c: '#f97316' }
-      ];
-      bollards.forEach(b => {
         ctx.fillStyle = '#19121c';
-        ctx.fillRect(b.x - 2, ly - 38, 16, 38);
-        ctx.fillStyle = b.c;
-        ctx.fillRect(b.x, ly - 36, 12, 34);
+        ctx.fillText(l.ch, lx + l.x + 2, ly - 34 + 2);
+        ctx.fillStyle = l.c;
+        ctx.fillText(l.ch, lx + l.x, ly - 34);
       });
 
-      // Placa de seguir para a Página 2
+      // Balizadores coloridos em frente ao letreiro
+      const posts = [
+        { x: lx + 16, c: '#facc15' },
+        { x: lx + 108, c: '#ef4444' },
+        { x: lx + 206, c: '#22c55e' },
+        { x: lx + 306, c: '#f97316' }
+      ];
+      posts.forEach(p => {
+        ctx.fillStyle = '#19121c';
+        ctx.fillRect(p.x - 2, ly - 34, 14, 34);
+        ctx.fillStyle = p.c;
+        ctx.fillRect(p.x, ly - 32, 10, 32);
+      });
+
+      // Placa de Seguir para Página 2
       const sx = 2010;
       ctx.fillStyle = '#5d4037';
       ctx.fillRect(sx + 26, BASE_GROUND_Y - 82, 12, 82);
       ctx.fillStyle = '#19121c';
       ctx.fillRect(sx - 4, BASE_GROUND_Y - 94, 74, 34);
-      ctx.fillStyle = '#4ade80';
+      ctx.fillStyle = '#22c55e';
       ctx.fillRect(sx, BASE_GROUND_Y - 90, 66, 26);
-      ctx.fillStyle = '#14532d';
+      ctx.fillStyle = '#052e16';
       ctx.font = 'bold 11px "Press Start 2P"';
       ctx.fillText('P2 →', sx + 10, BASE_GROUND_Y - 72);
     }
 
+    function drawWorldSceneryP2() {
+      // Fundo de árvores e casinhas ao longo da Av. Cel. Virgílio Távora
+      [140, 820, 990, 1180, 1940, 2120].forEach((tx, idx) => {
+        drawTree(tx, BASE_GROUND_Y, idx % 2 === 0 ? 0.72 : 0.62);
+      });
+
+      // === LADO ESQUERDO: POSTO DE COMBUSTÍVEL (Ypiranga verde e branco) ===
+      const gx = 240;
+      const gy = BASE_GROUND_Y;
+      // Área pavimentada do posto
+      ctx.fillStyle = '#546e7a';
+      ctx.fillRect(gx - 20, gy - 12, 500, 16);
+      // Loja / escritório ao fundo
+      ctx.fillStyle = '#cfd8dc';
+      ctx.fillRect(gx + 30, gy - 96, 170, 96);
+      ctx.fillStyle = '#37474f';
+      ctx.fillRect(gx + 48, gy - 68, 52, 42);
+      ctx.fillStyle = '#81d4fa';
+      ctx.fillRect(gx + 52, gy - 64, 44, 34);
+      // Pilares da cobertura
+      ctx.fillStyle = '#b0bec5';
+      ctx.fillRect(gx + 50, gy - 165, 16, 165);
+      ctx.fillRect(gx + 215, gy - 165, 16, 165);
+      ctx.fillRect(gx + 380, gy - 165, 16, 165);
+      // Bombas de combustível
+      [gx + 135, gx + 300].forEach(bx => {
+        ctx.fillStyle = '#19121c';
+        ctx.fillRect(bx - 2, gy - 60, 28, 60);
+        ctx.fillStyle = '#eceff1';
+        ctx.fillRect(bx, gy - 58, 24, 56);
+        ctx.fillStyle = '#2e7d32';
+        ctx.fillRect(bx + 2, gy - 54, 20, 22);
+        ctx.fillStyle = '#ffeb3b';
+        ctx.fillRect(bx + 4, gy - 48, 16, 8);
+      });
+      // Caminhonete estacionada no posto
+      ctx.fillStyle = '#1565c0';
+      ctx.fillRect(gx + 185, gy - 42, 74, 24);
+      ctx.fillRect(gx + 205, gy - 60, 38, 20);
+      ctx.fillStyle = '#90caf9';
+      ctx.fillRect(gx + 210, gy - 56, 26, 12);
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(gx + 196, gy - 20, 16, 16);
+      ctx.fillRect(gx + 236, gy - 20, 16, 16);
+      // Cobertura verde e branca do posto
+      ctx.fillStyle = '#19121c';
+      ctx.fillRect(gx - 8, gy - 196, 466, 44);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(gx - 4, gy - 192, 458, 20);
+      ctx.fillStyle = '#2e7d32';
+      ctx.fillRect(gx - 4, gy - 172, 458, 16);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px "Press Start 2P"';
+      ctx.fillText('POSTO YPIRANGA', gx + 128, gy - 160);
+
+      // Totem de preços do posto
+      ctx.fillStyle = '#2e7d32';
+      ctx.fillRect(gx + 472, gy - 132, 34, 132);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(gx + 476, gy - 126, 26, 54);
+      ctx.fillStyle = '#1b5e20';
+      ctx.fillRect(gx + 480, gy - 118, 18, 6);
+      ctx.fillRect(gx + 480, gy - 104, 18, 6);
+      ctx.fillRect(gx + 480, gy - 90, 18, 6);
+
+      // === MEIO: CANTEIRO CENTRAL & POSTES DA AV. CEL. VIRGÍLIO TÁVORA ===
+      const ax = 870;
+      ctx.fillStyle = '#d7ccc8';
+      ctx.fillRect(ax, gy - 12, 440, 12);
+      ctx.fillStyle = '#a1887f';
+      for (let cx = ax + 6; cx < ax + 430; cx += 24) {
+        ctx.fillRect(cx, gy - 10, 12, 8);
+      }
+      // Postes centrais
+      [910, 1260].forEach(px => {
+        ctx.fillStyle = '#546e7a';
+        ctx.fillRect(px, gy - 160, 8, 160);
+        ctx.fillStyle = '#eceff1';
+        ctx.fillRect(px - 14, gy - 162, 36, 6);
+        ctx.fillStyle = '#fff59d';
+        ctx.fillRect(px - 14, gy - 156, 10, 6);
+        ctx.fillRect(px + 12, gy - 156, 10, 6);
+      });
+
+      // Placa da Avenida
+      ctx.fillStyle = '#19121c';
+      ctx.fillRect(960, gy - 72, 236, 28);
+      ctx.fillStyle = '#1565c0';
+      ctx.fillRect(962, gy - 70, 232, 24);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9px "Press Start 2P"';
+      ctx.fillText('AV. CEL. VIRGILIO', 976, gy - 54);
+
+      // === LADO DIREITO: RÁDIO 87,9 FM (A RÁDIO DE ARNEIROZ) ===
+      const rx = 1420;
+      const ry = BASE_GROUND_Y;
+
+      // Torre de transmissão alta com luz vermelha piscando
+      const tx = rx + 260;
+      ctx.fillStyle = '#cfd8dc';
+      ctx.fillRect(tx, ry - 320, 6, 320);
+      ctx.fillRect(tx + 24, ry - 320, 6, 320);
+      for (let ty = ry - 300; ty < ry - 10; ty += 36) {
+        ctx.fillStyle = ((ty / 36) % 2 === 0) ? '#ef4444' : '#ffffff';
+        ctx.fillRect(tx - 2, ty, 34, 8);
+      }
+      // Luz piscante no topo da antena
+      const blink = Math.sin(timeTick * 0.12) > 0;
+      ctx.fillStyle = blink ? '#ff1744' : '#7f1d1d';
+      ctx.fillRect(tx + 9, ry - 332, 12, 12);
+
+      // Fachada de tijolinho à vista + parede rosada (como na foto)
+      ctx.fillStyle = '#19121c';
+      ctx.fillRect(rx - 4, ry - 144, 348, 144);
+      ctx.fillStyle = '#bf5b3a';
+      ctx.fillRect(rx, ry - 140, 210, 140);
+      // Textura de tijolos
+      ctx.fillStyle = '#9e4326';
+      for (let by = ry - 132; by < ry - 8; by += 14) {
+        for (let bx = rx + 6; bx < rx + 200; bx += 26) {
+          ctx.fillRect(bx, by, 18, 6);
+        }
+      }
+      // Parede lateral rosada (direita)
+      ctx.fillStyle = '#f8bbd0';
+      ctx.fillRect(rx + 210, ry - 118, 130, 118);
+      ctx.fillStyle = '#f48fb1';
+      ctx.fillRect(rx + 210, ry - 118, 130, 10);
+      // Porta de vidro do prédio
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(rx + 252, ry - 68, 46, 68);
+      ctx.fillStyle = '#81d4fa';
+      ctx.fillRect(rx + 258, ry - 62, 34, 48);
+
+      // Janela do estúdio da Rádio 87,9
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(rx + 36, ry - 72, 136, 48);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(rx + 42, ry - 66, 124, 36);
+      // Letreiro luminoso da Rádio 87,9 FM
+      ctx.fillStyle = '#19121c';
+      ctx.fillRect(rx + 14, ry - 128, 182, 42);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(rx + 18, ry - 124, 174, 34);
+      ctx.fillStyle = '#b91c1c';
+      ctx.font = 'bold 12px "Press Start 2P"';
+      ctx.fillText('RADIO 87,9', rx + 30, ry - 102);
+
+      // Placa de seguir para a Página 3 (em breve)
+      const sx = 2010;
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(sx + 26, BASE_GROUND_Y - 82, 12, 82);
+      ctx.fillStyle = '#19121c';
+      ctx.fillRect(sx - 4, BASE_GROUND_Y - 94, 74, 34);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(sx, BASE_GROUND_Y - 90, 66, 26);
+      ctx.fillStyle = '#0c4a6e';
+      ctx.font = 'bold 11px "Press Start 2P"';
+      ctx.fillText('P3 →', sx + 10, BASE_GROUND_Y - 72);
+    }
+
     function drawPlatformsAndWater() {
-      // Água animada da barragem
+      // Água animada da barragem (apenas Página 1)
       for (const wz of waterZones) {
         ctx.fillStyle = '#0277bd';
         ctx.fillRect(wz.x, WATER_Y, wz.w, 180);
@@ -1064,16 +1292,13 @@
       // Plataformas
       for (const plat of platforms) {
         if (plat.type === 'bridge') {
-          // Pilares da ponte
           ctx.fillStyle = '#78909c';
           ctx.fillRect(80, plat.y + plat.h, 30, 180);
           ctx.fillRect(250, plat.y + plat.h, 30, 180);
-          // Pista de concreto da ponte
           ctx.fillStyle = '#37474f';
           ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
           ctx.fillStyle = '#b0bec5';
           ctx.fillRect(plat.x, plat.y, plat.w, 8);
-          // Guarda-corpo
           ctx.fillStyle = '#cfd8dc';
           ctx.fillRect(plat.x, plat.y - 26, plat.w, 5);
           for (let rx = plat.x + 12; rx < plat.x + plat.w; rx += 46) {
@@ -1086,8 +1311,18 @@
           ctx.fillRect(plat.x + 4, plat.y, plat.w - 8, 10);
           ctx.fillStyle = '#4caf50';
           ctx.fillRect(plat.x + 8, plat.y, 26, 5);
+        } else if (plat.type === 'asphalt') {
+          // Asfalto da Av. Cel. Virgílio Távora
+          ctx.fillStyle = '#263238';
+          ctx.fillRect(plat.x, plat.y + 18, plat.w, plat.h);
+          ctx.fillStyle = '#455a64';
+          ctx.fillRect(plat.x, plat.y, plat.w, 22);
+          // Faixa tracejada branca da rua
+          ctx.fillStyle = '#eceff1';
+          for (let px = plat.x + 20; px < plat.x + plat.w; px += 64) {
+            ctx.fillRect(px, plat.y + 38, 34, 6);
+          }
         } else {
-          // Calçadão intertravado + terra
           ctx.fillStyle = '#6d4c41';
           ctx.fillRect(plat.x, plat.y + 18, plat.w, plat.h);
           ctx.fillStyle = '#90a4ae';
@@ -1200,7 +1435,11 @@
 
       ctx.save();
       ctx.translate(-cameraX, 0);
-      drawWorldScenery();
+      if (currentPage === 1) {
+        drawWorldScenery();
+      } else {
+        drawWorldSceneryP2();
+      }
       drawPlatformsAndWater();
       drawCoins();
       drawPlayer();
