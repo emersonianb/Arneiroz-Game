@@ -3,395 +3,224 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Crônicas de Arneiroz — Página 1: Entrada, Balneário &amp; Barragem</title>
+  <title>Crônicas de Arneiroz - Página 1</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
   <style>
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: manipulation;
-    }
-
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     html, body {
       margin: 0;
       padding: 0;
       width: 100vw;
       height: 100vh;
       overflow: hidden;
-      background: #141022;
+      background: #1e88e5;
       font-family: 'VT323', monospace;
-      color: #fff4dc;
+      touch-action: none;
     }
-
-    .pixel-font {
-      font-family: 'Press Start 2P', cursive;
-    }
-
-    #gameCanvas {
+    .pixel-font { font-family: 'Press Start 2P', monospace; }
+    canvas {
       display: block;
       width: 100vw;
       height: 100vh;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
     }
-
     .hud-card {
-      background: rgba(25, 18, 34, 0.88);
-      border: 3px solid #19121c;
-      box-shadow: 0 4px 0 #19121c, inset 0 0 0 2px rgba(229, 184, 92, 0.35);
-      border-radius: 12px;
-      backdrop-filter: blur(2px);
+      background: rgba(25, 18, 28, 0.88);
+      border: 3px solid #fef3c7;
+      box-shadow: 0 4px 0 #19121c, inset 0 2px 0 rgba(255,255,255,0.18);
+      border-radius: 10px;
+      color: #fff7e0;
     }
-
     .pixel-btn {
       border: 3px solid #19121c;
-      box-shadow: 0 4px 0 #19121c;
-      border-radius: 10px;
-      transition: transform 0.08s ease, filter 0.15s ease;
+      box-shadow: 0 3px 0 #19121c;
+      border-radius: 8px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
       cursor: pointer;
     }
-
-    .pixel-btn:hover {
-      filter: brightness(1.1);
-    }
-
     .pixel-btn:active {
-      transform: translateY(3px);
-      box-shadow: 0 1px 0 #19121c;
-    }
-
-    /* Popup automático por proximidade */
-    #infoPopup {
-      transition: opacity 0.22s ease, transform 0.22s ease;
-    }
-    #infoPopup.popup-hidden {
-      opacity: 0;
-      transform: translate(-50%, -14px) scale(0.96);
-      pointer-events: none;
-    }
-    #infoPopup.popup-visible {
-      opacity: 1;
-      transform: translate(-50%, 0) scale(1);
-      pointer-events: auto;
-    }
-
-    /* Controles touch sutis nos cantos inferiores */
-    .touch-btn {
-      background: rgba(25, 18, 34, 0.72);
-      border: 2.5px solid #19121c;
-      border-radius: 12px;
-      color: #fff4dc;
-      box-shadow: 0 3px 0 #19121c;
-      width: 52px;
-      height: 52px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      font-weight: bold;
-    }
-    .touch-btn:active,
-    .touch-btn.is-active {
-      background: #fbbf24;
-      color: #19121c;
       transform: translateY(2px);
       box-shadow: 0 1px 0 #19121c;
     }
+    .popup-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -12px) scale(0.96);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .popup-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0) scale(1);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .floating-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      animation: floatPin 1.4s ease-in-out infinite;
+      z-index: 15;
+    }
+    @keyframes floatPin {
+      0%, 100% { transform: translate(-50%, -100%) translateY(0px); }
+      50% { transform: translate(-50%, -100%) translateY(-6px); }
+    }
   </style>
 </head>
-<body>
-  <!-- Canvas 100% Tela Cheia -->
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <!-- Canvas Principal em Tela Cheia -->
   <canvas id="gameCanvas"></canvas>
 
-  <!-- HUD Superior Esquerdo: Retrato, Lv, Corações e Página -->
-  <div class="fixed top-3 left-3 z-20 flex items-center gap-2.5 hud-card px-3 py-2 pointer-events-none">
-    <canvas id="portraitCanvas" width="32" height="32" class="w-10 h-10 rounded-lg border-2 border-amber-300 bg-[#3a2d4f]"></canvas>
-    <div class="flex flex-col">
-      <div class="flex items-center gap-2">
-        <span class="pixel-font text-[10px] sm:text-xs text-amber-300">Lv.1</span>
-        <span class="text-xs sm:text-sm bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 px-1.5 py-0.2 rounded">
-          Pág. 1/5: Entrada
-        </span>
+  <!-- Camada de Caixinhas Suspensas Clicáveis (POIs) -->
+  <div id="poiPinsLayer" class="pointer-events-none fixed inset-0 z-10 overflow-hidden"></div>
+
+  <!-- HUD Superior -->
+  <div class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex flex-wrap items-start justify-between gap-2 p-3">
+    <!-- Esquerda: Perfil + Título da Página -->
+    <div class="hud-card pointer-events-auto flex items-center gap-3 px-3 py-2">
+      <div class="flex h-10 w-10 items-center justify-center rounded-md border-2 border-amber-200 bg-sky-700 text-xl shadow-inner">
+        🎒
       </div>
-      <div class="flex items-center gap-0.5 text-sm sm:text-base leading-none mt-1">
-        <span>❤️</span><span>❤️</span><span>❤️</span><span>❤️</span>
+      <div class="leading-tight">
+        <div class="pixel-font text-[10px] text-amber-300">PÁG. 1 / 5</div>
+        <div class="text-lg tracking-wide text-white">Ponte, Barragem & Entrada</div>
+        <div class="flex items-center gap-1 text-xs text-red-400">
+          <span>❤️❤️❤️</span>
+          <span class="ml-1 text-amber-200" id="coinHud">🪙 0/5</span>
+        </div>
       </div>
     </div>
-  </div>
 
-  <!-- HUD Superior Direito: Moedas, Som, Mapa e Tela Cheia -->
-  <div class="fixed top-3 right-3 z-20 flex items-center gap-2">
-    <div class="hud-card px-3 py-2 flex items-center gap-2 pointer-events-none">
-      <span class="inline-block w-4 h-4 rounded-full bg-amber-400 border-2 border-[#19121c]"></span>
-      <span id="coinCount" class="pixel-font text-[10px] sm:text-xs text-amber-200">0/8</span>
-    </div>
-
-    <button id="soundBtn" class="pixel-btn bg-amber-400 text-[#19121c] w-10 h-10 flex items-center justify-center text-lg" title="Ligar/Desligar Som">
-      <span id="soundIcon">🔊</span>
-    </button>
-
-    <button id="controlsToggleBtn" class="pixel-btn bg-purple-500 text-white px-2.5 sm:px-3 h-10 flex items-center gap-1.5 text-base font-bold" title="Mostrar/Esconder Controles de Toque">
-      <span>🎮</span>
-      <span class="hidden sm:inline">Controles</span>
-    </button>
-
-    <button id="mapBtn" class="pixel-btn bg-sky-400 text-[#102030] px-3 h-10 flex items-center gap-1.5 text-lg font-bold" title="Mapa da Cidade">
-      <span>🗺️</span>
-      <span class="hidden sm:inline">Mapa</span>
-    </button>
-
-    <button id="fullscreenBtn" class="pixel-btn bg-indigo-500 text-white w-10 h-10 flex items-center justify-center text-lg font-bold" title="Tela Cheia (Fullscreen)">
-      ⛶
-    </button>
-  </div>
-
-  <!-- Popup Automático de Informação por Proximidade -->
-  <div id="infoPopup" class="popup-hidden fixed top-20 sm:top-24 left-1/2 z-30 w-[92%] max-w-lg hud-card p-3.5 sm:p-4">
-    <div class="flex items-center justify-between gap-2 border-b-2 border-amber-400/40 pb-1.5 mb-2">
-      <h2 id="popupTitle" class="pixel-font text-[10px] sm:text-xs text-amber-300 leading-snug">
-        PONTO DE INTERESSE
-      </h2>
-      <span class="text-xs bg-amber-500/20 text-amber-200 border border-amber-400/50 rounded px-2 py-0.5 shrink-0">
-        Auto
-      </span>
-    </div>
-    <p id="popupText" class="text-lg sm:text-xl leading-snug text-amber-50"></p>
-    <div id="popupActionRow" class="hidden mt-3 flex justify-end">
-      <button id="popupNextBtn" class="pixel-btn bg-emerald-400 text-[#102117] px-4 py-1.5 text-lg font-bold">
-        Seguir para Pág. 2 →
+    <!-- Direita: Ações -->
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button id="toggleControlsBtn" class="pixel-btn bg-amber-400 px-3 py-2 text-base font-bold text-stone-900 hover:bg-amber-300" title="Mostrar/Ocultar Controles de Toque">
+        🎮 Controles
+      </button>
+      <button id="mapBtn" class="pixel-btn bg-emerald-500 px-3 py-2 text-base font-bold text-stone-900 hover:bg-emerald-400" title="Mapa de Arneiroz">
+        🗺️ Mapa
+      </button>
+      <button id="soundBtn" class="pixel-btn bg-sky-400 px-3 py-2 text-base font-bold text-stone-900 hover:bg-sky-300" title="Ligar/Desligar Som">
+        🔊
+      </button>
+      <button id="fullscreenBtn" class="pixel-btn bg-indigo-400 px-3 py-2 text-base font-bold text-stone-900 hover:bg-indigo-300" title="Tela Cheia">
+        ⛶
       </button>
     </div>
   </div>
 
-  <!-- Dica discreta de controles no PC -->
-  <div class="hidden md:flex fixed bottom-3 left-1/2 -translate-x-1/2 z-10 hud-card px-3.5 py-1 text-base text-amber-100/90 gap-4 pointer-events-none">
-    <span><strong class="text-amber-300">A / D ou ◄ ►:</strong> Andar</span>
-    <span><strong class="text-amber-300">W / ▲ / Espaço:</strong> Pular</span>
-    <span><strong class="text-purple-300">🎮 Controles:</strong> Botões na tela</span>
+  <!-- Caixinha de História / Informação (abre ao clicar nas caixinhas suspensas) -->
+  <div id="infoPopup" class="popup-hidden hud-card fixed top-24 left-1/2 z-30 w-[92vw] max-w-md p-4">
+    <div class="flex items-start justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span id="popupIcon" class="text-2xl">📍</span>
+        <h2 id="popupTitle" class="pixel-font text-[11px] leading-relaxed text-amber-300">Título</h2>
+      </div>
+      <button id="closePopupBtn" class="pixel-btn bg-rose-500 px-2 py-0.5 text-sm font-bold text-white hover:bg-rose-400">✕</button>
+    </div>
+    <p id="popupText" class="mt-2 text-xl leading-snug text-amber-50">Texto da história...</p>
+    <div id="popupActionRow" class="mt-3 hidden justify-end">
+      <button id="popupNextBtn" class="pixel-btn bg-emerald-400 px-4 py-1.5 pixel-font text-[9px] text-stone-950 hover:bg-emerald-300">
+        IR PARA PÁG. 2 →
+      </button>
+    </div>
   </div>
 
-  <!-- Controles Touch na Tela (revelados/ocultados pelo botão 🎮 Controles) -->
-  <div id="touchControlsBar" class="hidden fixed inset-x-0 bottom-5 z-30 flex items-end justify-between px-4 sm:px-6 pointer-events-none">
-    <div class="flex items-center gap-3 pointer-events-auto">
-      <button class="touch-btn w-14 h-14 text-2xl" data-key="left" aria-label="Esquerda">◄</button>
-      <button class="touch-btn w-14 h-14 text-2xl" data-key="right" aria-label="Direita">►</button>
+  <!-- Controles de Toque (Ocultável pelo botão 🎮 Controles) -->
+  <div id="touchControls" class="fixed bottom-4 left-0 right-0 z-20 hidden items-end justify-between px-4 pointer-events-none">
+    <div class="pointer-events-auto flex gap-3">
+      <button id="btnLeft" class="pixel-btn flex h-16 w-16 items-center justify-center bg-stone-800/85 text-3xl text-amber-200 active:bg-amber-400 active:text-stone-900">◄</button>
+      <button id="btnRight" class="pixel-btn flex h-16 w-16 items-center justify-center bg-stone-800/85 text-3xl text-amber-200 active:bg-amber-400 active:text-stone-900">►</button>
     </div>
     <div class="pointer-events-auto">
-      <button class="touch-btn bg-rose-500/90 text-white w-20 h-14 text-lg font-bold flex-col leading-none gap-0.5" data-key="jump" aria-label="Pular">
-        <span>▲</span>
-        <span class="text-[9px] pixel-font">PULO</span>
+      <button id="btnJump" class="pixel-btn flex h-16 w-24 items-center justify-center bg-emerald-500/90 pixel-font text-[10px] text-stone-950 active:bg-emerald-300">▲ PULO</button>
+    </div>
+  </div>
+
+  <!-- Dica discreta no rodapé -->
+  <div class="pointer-events-none fixed bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/55 px-3 py-0.5 text-sm text-amber-100">
+    Clique na tela ou use Setas/WASD + Espaço • Toque nos balões [i] para ler
+  </div>
+
+  <!-- Modal: Caiu na Água -->
+  <div id="gameOverModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/65 p-4">
+    <div class="hud-card w-full max-w-sm p-6 text-center">
+      <div class="text-5xl">💦</div>
+      <h2 class="pixel-font mt-3 text-xs leading-relaxed text-sky-300">OPS! VOCÊ CAIU NA ÁGUA!</h2>
+      <p class="mt-2 text-xl text-amber-50">A correnteza da barragem estava forte! Pule pelas pedras para atravessar.</p>
+      <button id="retryBtn" class="pixel-btn mt-4 w-full bg-amber-400 py-3 pixel-font text-[10px] text-stone-950 hover:bg-amber-300">
+        🔄 TENTAR NOVAMENTE
       </button>
     </div>
   </div>
 
-  <!-- Overlay de Queda na Água / Game Over Rápido -->
-  <div id="waterDeathModal" class="hidden fixed inset-0 bg-[#0b1926]/80 z-40 flex items-center justify-center p-4 backdrop-blur-[2px]">
-    <div class="hud-card w-full max-w-md p-5 text-center flex flex-col items-center gap-3">
-      <div class="text-5xl animate-bounce">💦</div>
-      <h2 class="pixel-font text-xs sm:text-sm text-sky-300 leading-relaxed">
-        OPS! VOCÊ CAIU NA ÁGUA DA BARRAGEM!
-      </h2>
-      <p class="text-xl text-amber-100 leading-snug">
-        A correnteza do Rio Jaguaribe é forte! Use as pedras do sangradouro e a ponte para atravessar em segurança.
+  <!-- Modal: Passou da Placa -> Próxima Página -->
+  <div id="nextPageModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/65 p-4">
+    <div class="hud-card w-full max-w-md p-6 text-center">
+      <div class="text-5xl">🎉</div>
+      <h2 class="pixel-font mt-3 text-xs leading-relaxed text-emerald-300">ENTRADA CONCLUÍDA!</h2>
+      <p class="mt-2 text-xl text-amber-50">
+        Você atravessou a Ponte e a Barragem, passou pelo Balneário e pelo letreiro <b>EU ❤️ ARNEIROZ</b>!
       </p>
-      <button id="retryBtn" class="pixel-btn bg-emerald-400 text-[#102117] px-6 py-2.5 text-xl font-bold mt-1">
-        🔄 Tentar Novamente
-      </button>
+      <p class="mt-1 text-lg text-amber-300">Moedas coletadas: <span id="finalCoins">0</span>/5</p>
+      <div class="mt-5 flex flex-col gap-2 sm:flex-row">
+        <button id="stayHereBtn" class="pixel-btn flex-1 bg-stone-700 py-3 pixel-font text-[9px] text-white hover:bg-stone-600">
+          ← EXPLORAR MAIS
+        </button>
+        <button id="goPage2Btn" class="pixel-btn flex-1 bg-emerald-400 py-3 pixel-font text-[9px] text-stone-950 hover:bg-emerald-300">
+          PÁGINA 2: POSTO & RÁDIO →
+        </button>
+      </div>
     </div>
   </div>
 
-  <!-- Modal do Mapa Completo (5 Páginas) -->
-  <div id="mapModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-3">
-    <div class="hud-card w-full max-w-2xl p-4 sm:p-5 flex flex-col gap-3">
-      <div class="flex items-center justify-between border-b-2 border-amber-400/40 pb-2">
-        <h2 class="pixel-font text-xs sm:text-sm text-amber-300">MAPA DE ARNEIROZ (5 PÁGINAS)</h2>
-        <button id="closeMapBtn" class="pixel-btn bg-rose-500 text-white px-3 py-1 text-base font-bold">Fechar ✕</button>
+  <!-- Modal: Mapa das 5 Páginas -->
+  <div id="mapModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/70 p-4">
+    <div class="hud-card w-full max-w-lg p-5">
+      <div class="flex items-center justify-between border-b-2 border-amber-200/30 pb-2">
+        <h2 class="pixel-font text-[11px] text-amber-300">🗺️ MAPA DE ARNEIROZ</h2>
+        <button id="closeMapBtn" class="pixel-btn bg-rose-500 px-2.5 py-1 text-sm font-bold text-white">✕</button>
       </div>
-
-      <div class="bg-[#18222e] border-2 border-[#19121c] rounded-xl p-2.5">
-        <svg viewBox="0 0 600 200" class="w-full h-auto rounded-lg">
-          <rect width="600" height="200" fill="#2c5e3b" />
-          <path d="M0 155 Q150 135 300 155 T600 150 L600 200 L0 200 Z" fill="#2d82b7" />
-          <path d="M60 110 L180 110 L300 85 L420 110 L540 80" stroke="#e5b85c" stroke-width="9" stroke-linecap="round" stroke-dasharray="14 8" fill="none" />
-
-          <!-- Nó 1 -->
-          <g class="cursor-pointer" onclick="closeMap()">
-            <circle cx="60" cy="110" r="22" fill="#34d399" stroke="#19121c" stroke-width="4" />
-            <text x="60" y="115" text-anchor="middle" font-size="14" font-weight="bold" fill="#112118">1</text>
-            <text x="60" y="148" text-anchor="middle" font-size="11" fill="#fff4dc">Entrada &amp; Barragem</text>
-          </g>
-          <!-- Nó 2 -->
-          <g class="cursor-pointer" onclick="selectFuturePage(2, 'Posto & Rádio')">
-            <circle cx="180" cy="110" r="18" fill="#fbbf24" stroke="#19121c" stroke-width="3.5" />
-            <text x="180" y="115" text-anchor="middle" font-size="13" font-weight="bold" fill="#19121c">2</text>
-            <text x="180" y="80" text-anchor="middle" font-size="11" fill="#fde68a">Posto &amp; Rádio</text>
-          </g>
-          <!-- Nó 3 -->
-          <g class="cursor-pointer" onclick="selectFuturePage(3, 'Escola Maria Angelina Petrola')">
-            <circle cx="300" cy="85" r="18" fill="#64748b" stroke="#19121c" stroke-width="3.5" />
-            <text x="300" y="90" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">3</text>
-            <text x="300" y="55" text-anchor="middle" font-size="11" fill="#e2e8f0">Escola M. A. Petrola</text>
-          </g>
-          <!-- Nó 4 -->
-          <g class="cursor-pointer" onclick="selectFuturePage(4, 'Praça da Prefeitura')">
-            <circle cx="420" cy="110" r="18" fill="#64748b" stroke="#19121c" stroke-width="3.5" />
-            <text x="420" y="115" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">4</text>
-            <text x="420" y="80" text-anchor="middle" font-size="11" fill="#e2e8f0">Praça da Prefeitura</text>
-          </g>
-          <!-- Nó 5 -->
-          <g class="cursor-pointer" onclick="selectFuturePage(5, 'Centro: Igreja Matriz, Arte Juka & Comércio do Fosco')">
-            <circle cx="540" cy="80" r="20" fill="#64748b" stroke="#19121c" stroke-width="3.5" />
-            <text x="540" y="85" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">5</text>
-            <text x="540" y="48" text-anchor="middle" font-size="11" fill="#e2e8f0">Centro &amp; Matriz</text>
-          </g>
-        </svg>
+      <div class="mt-4 space-y-2.5 text-xl">
+        <div class="flex items-center justify-between rounded-lg border-2 border-amber-300 bg-amber-400/20 px-3 py-2">
+          <span><b>Pág. 1</b> — Ponte, Barragem, Balneário & Letreiro</span>
+          <span class="pixel-font text-[8px] text-emerald-300">AQUI</span>
+        </div>
+        <div class="flex items-center justify-between rounded-lg border-2 border-white/20 bg-white/5 px-3 py-2 text-white/75">
+          <span><b>Pág. 2</b> — Posto & Rádio</span>
+          <span class="pixel-font text-[8px] text-amber-200">EM BREVE</span>
+        </div>
+        <div class="flex items-center justify-between rounded-lg border-2 border-white/20 bg-white/5 px-3 py-2 text-white/75">
+          <span><b>Pág. 3</b> — Escola Maria Angelina Petrola</span>
+          <span class="pixel-font text-[8px] text-amber-200">EM BREVE</span>
+        </div>
+        <div class="flex items-center justify-between rounded-lg border-2 border-white/20 bg-white/5 px-3 py-2 text-white/75">
+          <span><b>Pág. 4</b> — Praça da Prefeitura</span>
+          <span class="pixel-font text-[8px] text-amber-200">EM BREVE</span>
+        </div>
+        <div class="flex items-center justify-between rounded-lg border-2 border-white/20 bg-white/5 px-3 py-2 text-white/75">
+          <span><b>Pág. 5</b> — Centro, Igreja Matriz, Arte Juka & Fosco</span>
+          <span class="pixel-font text-[8px] text-amber-200">EM BREVE</span>
+        </div>
       </div>
-
-      <p id="mapStatusText" class="text-lg sm:text-xl text-amber-100">
-        Você está na <strong class="text-emerald-300">Página 1 — Entrada, Balneário &amp; Barragem</strong>. Explore tudo e siga para a próxima etapa!
-      </p>
     </div>
   </div>
 
   <script>
-    // =========================================================================
-    // CRÔNICAS DE ARNEIROZ — PÁGINA 1 (100% TELA CHEIA + AUTO-POPUPS)
-    // =========================================================================
+    // =========================================================
+    // CONFIGURAÇÃO INICIAL & ÁUDIO RETRÔ
+    // =========================================================
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
-    const portraitCanvas = document.getElementById('portraitCanvas');
-    const pCtx = portraitCanvas.getContext('2d');
+    const poiPinsLayer = document.getElementById('poiPinsLayer');
 
-    // Dimensão lógica virtual do mundo (escala responsiva para preencher 100vw x 100vh)
-    const WORLD_W = 1280;
-    const WORLD_H = 540;
-    const GROUND_Y = 416;
-
-    let viewScale = 1;
-    let cameraX = 0;
-    let tick = 0;
-    let soundOn = true;
     let audioCtx = null;
-    let isDead = false;
-    let splashParticles = [];
-    let controlsVisible = false;
+    let soundOn = true;
 
-    function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-      ctx.imageSmoothingEnabled = false;
-      viewScale = canvas.height / WORLD_H;
-    }
-
-    window.addEventListener('resize', resizeCanvas);
-    resizeCanvas();
-
-    // Personagem principal (jaqueta vermelha, mochila, cabelo castanho espetado)
-    const player = {
-      x: 56,
-      y: GROUND_Y - 126 - 50,
-      w: 30,
-      h: 50,
-      vx: 0,
-      vy: 0,
-      speed: 4.5,
-      jumpForce: -11.8,
-      gravity: 0.54,
-      onGround: true,
-      coyoteTimer: 0,
-      facing: 1,
-      walkPhase: 0
-    };
-
-    const keys = { left: false, right: false, jump: false };
-
-    // Plataformas (INVERTIDO: Ponte e Barragem primeiro à esquerda -> Balneário e Letreiro à direita)
-    const platforms = [
-      // Ponte de concreto da barragem (início à esquerda)
-      { x: 16, y: GROUND_Y - 126, w: 300, h: 24, type: 'bridge' },
-      // Pedras / Degraus descendo da barragem até o Balneário
-      { x: 356, y: GROUND_Y - 92, w: 108, h: 92, type: 'rock' },
-      { x: 492, y: GROUND_Y - 48, w: 92, h: 48, type: 'rock' },
-      // Balizadores coloridos em frente ao letreiro "EU ❤ ARNEIROZ"
-      { x: 750, y: GROUND_Y - 34, w: 20, h: 34, type: 'bollard', color: '#eab308' },
-      { x: 865, y: GROUND_Y - 34, w: 20, h: 34, type: 'bollard', color: '#ef4444' },
-      { x: 985, y: GROUND_Y - 34, w: 20, h: 34, type: 'bollard', color: '#22c55e' },
-      { x: 1105, y: GROUND_Y - 34, w: 20, h: 34, type: 'bollard', color: '#f97316' }
-    ];
-
-    // Pontos de interesse com Popups Automáticos por proximidade (ordem invertida)
-    const pois = [
-      {
-        id: 'ponte',
-        x1: 0, x2: 315,
-        title: 'PONTE DA ENTRADA',
-        text: 'Você chegou a Arneiroz pela ponte principal! Lá em cima dá para ouvir o som da água e admirar a serra.',
-        isNext: false
-      },
-      {
-        id: 'barragem',
-        x1: 316, x2: 530,
-        title: 'BARRAGEM & SANGRADOURO',
-        text: 'As águas do Rio Jaguaribe correm sobre as pedras do sangradouro. Cuidado para não cair na correnteza!',
-        isNext: false
-      },
-      {
-        id: 'balneario',
-        x1: 531, x2: 710,
-        title: 'BALNEÁRIO DA ENTRADA',
-        text: 'Sombra das árvores, brisa do sertão e ponto de encontro das famílias e amigos nos fins de semana.',
-        isNext: false
-      },
-      {
-        id: 'letreiro',
-        x1: 711, x2: 1145,
-        title: 'LETREIRO "EU ❤️ ARNEIROZ"',
-        text: 'Bem-vindo a Arneiroz, Terra da Paz, no coração do Sertão dos Inhamuns! Passe da placa para seguir até a Página 2.',
-        isNext: false
-      },
-      {
-        id: 'seguir',
-        x1: 1146, x2: 1280,
-        title: 'SEGUIR PARA PÁG. 2 →',
-        text: 'Você concluiu a Entrada de Arneiroz! Próxima parada: Posto & Rádio.',
-        isNext: true
-      }
-    ];
-
-    let activePoiId = null;
-
-    // Moedas colecionáveis girando
-    const coins = [
-      { x: 140, y: GROUND_Y - 172, collected: false },
-      { x: 260, y: GROUND_Y - 172, collected: false },
-      { x: 410, y: GROUND_Y - 140, collected: false },
-      { x: 538, y: GROUND_Y - 96, collected: false },
-      { x: 645, y: GROUND_Y - 62, collected: false },
-      { x: 805, y: GROUND_Y - 82, collected: false },
-      { x: 935, y: GROUND_Y - 108, collected: false },
-      { x: 1065, y: GROUND_Y - 82, collected: false }
-    ];
-
-    // Pássaros pixelados voando no céu
-    const birds = [
-      { x: 140, y: 92, speed: 0.7 },
-      { x: 480, y: 120, speed: 0.55 },
-      { x: 880, y: 80, speed: 0.8 },
-      { x: 1120, y: 112, speed: 0.65 }
-    ];
-
-    // Nuvens em blocos
-    const clouds = [
-      { x: 90, y: 68, w: 96, s: 0.14 },
-      { x: 370, y: 42, w: 78, s: 0.1 },
-      { x: 690, y: 72, w: 112, s: 0.16 },
-      { x: 1020, y: 48, w: 90, s: 0.12 }
-    ];
-
-    // Web Audio API (sons retrô sem arquivos externos)
-    function playTone(freq, dur = 0.08, type = 'square', vol = 0.04) {
+    function playTone(freq, duration = 0.09, type = 'square', gainVal = 0.05) {
       if (!soundOn) return;
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -400,699 +229,897 @@
         const gain = audioCtx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start();
-        osc.stop(audioCtx.currentTime + dur);
-      } catch (_) {}
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
     }
 
-    function drawPortrait() {
-      pCtx.clearRect(0, 0, 32, 32);
-      pCtx.fillStyle = '#5c311b';
-      pCtx.fillRect(6, 4, 20, 10);
-      pCtx.fillRect(4, 8, 24, 5);
-      pCtx.fillStyle = '#f2be8d';
-      pCtx.fillRect(8, 12, 16, 12);
-      pCtx.fillStyle = '#19121c';
-      pCtx.fillRect(11, 16, 3, 4);
-      pCtx.fillRect(19, 16, 3, 4);
-      pCtx.fillStyle = '#dc2626';
-      pCtx.fillRect(5, 24, 22, 8);
-      pCtx.fillStyle = '#fff4dc';
-      pCtx.fillRect(14, 24, 4, 8);
-    }
+    // =========================================================
+    // ESTADO DO MUNDO (PÁGINA 1: PONTE -> BARRAGEM -> BALNEÁRIO -> EU ❤️ ARNEIROZ)
+    // =========================================================
+    const WORLD_WIDTH = 2200;
+    const BASE_GROUND_Y = 470; // coordenada lógica vertical (escalada para caber na tela)
+    const WATER_Y = 505;
+    const GRAVITY = 0.62;
+    const JUMP_FORCE = -13.2;
+    const MOVE_SPEED = 4.6;
 
-    function updatePopup(poi) {
-      const popup = document.getElementById('infoPopup');
-      if (!poi) {
-        if (activePoiId !== null) {
-          activePoiId = null;
-          popup.classList.remove('popup-visible');
-          popup.classList.add('popup-hidden');
+    const player = {
+      x: 110,
+      y: 350,
+      w: 36,
+      h: 48,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      grounded: false,
+      animTime: 0,
+      dead: false
+    };
+
+    let cameraX = 0;
+    let timeTick = 0;
+    let reachedEnd = false;
+    let activePoiId = null;
+
+    // Plataformas (ordem invertida: Esquerda = Ponte/Barragem, Direita = Balneário/Letreiro)
+    const platforms = [
+      // Ponte de concreto inicial (esquerda)
+      { x: 0, y: 405, w: 340, h: 24, type: 'bridge' },
+      // Pilares/pedras do sangradouro da barragem sobre a água
+      { x: 390, y: 458, w: 120, h: 26, type: 'stone' },
+      { x: 560, y: 446, w: 130, h: 28, type: 'stone' },
+      { x: 740, y: 456, w: 120, h: 26, type: 'stone' },
+      // Margem sólida: Balneário + Calçadão EU ❤️ ARNEIROZ
+      { x: 910, y: BASE_GROUND_Y, w: 1320, h: 180, type: 'ground' }
+    ];
+
+    // Zonas de água perigosa (se cair aqui, morre e recomeça)
+    const waterZones = [
+      { x: 320, w: 590 }
+    ];
+
+    // Moedas colecionáveis
+    const coins = [
+      { x: 240, y: 350, collected: false },
+      { x: 450, y: 395, collected: false },
+      { x: 625, y: 375, collected: false },
+      { x: 1180, y: 405, collected: false },
+      { x: 1680, y: 385, collected: false }
+    ];
+
+    // Pontos de interesse (caixinhas suspensas clicáveis)
+    const pois = [
+      {
+        id: 'ponte',
+        x: 165,
+        y: 325,
+        icon: '🌉',
+        badge: 'i',
+        title: 'Ponte da Entrada',
+        text: 'A chegada de Arneiroz começa pela ponte que cruza o leito da barragem! Daqui já dá para sentir a brisa do sertão cearense.'
+      },
+      {
+        id: 'barragem',
+        x: 620,
+        y: 355,
+        icon: '🌊',
+        badge: 'i',
+        title: 'Barragem & Sangradouro',
+        text: 'No período de inverno, a barragem transborda formando um espetáculo de águas que atrai moradores e visitantes. Cuidado para não escorregar!'
+      },
+      {
+        id: 'balneario',
+        x: 1160,
+        y: 360,
+        icon: '🏖️',
+        badge: 'i',
+        title: 'Balneário de Arneiroz',
+        text: 'Ponto de encontro tradicional nos fins de semana! Sombra das árvores, som ambiente e o clima acolhedor da Terra da Paz.'
+      },
+      {
+        id: 'letreiro',
+        x: 1650,
+        y: 330,
+        icon: '❤️',
+        badge: 'i',
+        title: 'EU ❤️ ARNEIROZ',
+        text: 'O famoso letreiro colorido "EU ❤️ ARNEIROZ — TERRA DA PAZ", cercado pelos balizadores coloridos no calçadão intertravado.'
+      },
+      {
+        id: 'seguir',
+        x: 2040,
+        y: 355,
+        icon: '➡️',
+        badge: '→',
+        title: 'Seguir para a Página 2',
+        text: 'Pronto para continuar o passeio? Na próxima página vamos explorar o Posto e a Rádio de Arneiroz!',
+        isNext: true
+      }
+    ];
+
+    // Partículas de splash na água / brilho de moeda
+    const particles = [];
+
+    // Nuvens e pássaros no céu
+    const clouds = [
+      { x: 120, y: 75, s: 1.0, spd: 0.18 },
+      { x: 480, y: 110, s: 0.85, spd: 0.14 },
+      { x: 890, y: 65, s: 1.2, spd: 0.2 },
+      { x: 1340, y: 95, s: 0.9, spd: 0.16 },
+      { x: 1760, y: 70, s: 1.1, spd: 0.17 }
+    ];
+
+    const birds = [
+      { x: 300, y: 130, spd: 0.9, phase: 0 },
+      { x: 750, y: 105, spd: 1.1, phase: 1.8 },
+      { x: 1220, y: 145, spd: 0.8, phase: 3.1 }
+    ];
+
+    // =========================================================
+    // CONTROLES (TECLADO, BOTÕES DE TOQUE & CLIQUE DIRETO NA TELA)
+    // =========================================================
+    const keys = { left: false, right: false, jump: false };
+    let pointerActive = false;
+    let pointerTargetX = null;
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+        if (player.grounded && !player.dead) {
+          player.vy = JUMP_FORCE;
+          player.grounded = false;
+          playTone(460, 0.1, 'square', 0.04);
         }
+        keys.jump = true;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.jump = false;
+    });
+
+    // Clique / toque direto no canvas para andar e pular
+    function handleCanvasPointer(clientX, clientY) {
+      if (player.dead) return;
+      const scale = getScale();
+      const worldX = (clientX / scale) + cameraX;
+      const worldY = clientY / scale;
+
+      pointerTargetX = worldX;
+      pointerActive = true;
+
+      // Se clicar/tocar na parte superior (acima do personagem), pula!
+      if (worldY < player.y - 25 && player.grounded) {
+        player.vy = JUMP_FORCE;
+        player.grounded = false;
+        playTone(460, 0.1, 'square', 0.04);
+      }
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      handleCanvasPointer(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('mousemove', (e) => {
+      if (pointerActive) {
+        const scale = getScale();
+        pointerTargetX = (e.clientX / scale) + cameraX;
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      pointerActive = false;
+      pointerTargetX = null;
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      if (t) handleCanvasPointer(t.clientX, t.clientY);
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      if (t && pointerActive) {
+        const scale = getScale();
+        pointerTargetX = (t.clientX / scale) + cameraX;
+      }
+    }, { passive: true });
+    window.addEventListener('touchend', () => {
+      pointerActive = false;
+      pointerTargetX = null;
+    });
+
+    // Botões de toque opcionais
+    function bindHoldButton(id, prop) {
+      const el = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); keys[prop] = true; };
+      const end = (e) => { e.preventDefault(); keys[prop] = false; };
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+      el.addEventListener('mouseleave', end);
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('touchend', end, { passive: false });
+    }
+    bindHoldButton('btnLeft', 'left');
+    bindHoldButton('btnRight', 'right');
+
+    const btnJump = document.getElementById('btnJump');
+    const triggerJump = (e) => {
+      e.preventDefault();
+      if (player.grounded && !player.dead) {
+        player.vy = JUMP_FORCE;
+        player.grounded = false;
+        playTone(460, 0.1, 'square', 0.04);
+      }
+    };
+    btnJump.addEventListener('mousedown', triggerJump);
+    btnJump.addEventListener('touchstart', triggerJump, { passive: false });
+
+    // =========================================================
+    // UI: BOTÕES, POPUPS E CAIXINHAS SUSPENSAS
+    // =========================================================
+    const touchControls = document.getElementById('touchControls');
+    const toggleControlsBtn = document.getElementById('toggleControlsBtn');
+    const infoPopup = document.getElementById('infoPopup');
+    const popupIcon = document.getElementById('popupIcon');
+    const popupTitle = document.getElementById('popupTitle');
+    const popupText = document.getElementById('popupText');
+    const popupActionRow = document.getElementById('popupActionRow');
+    const gameOverModal = document.getElementById('gameOverModal');
+    const nextPageModal = document.getElementById('nextPageModal');
+    const mapModal = document.getElementById('mapModal');
+
+    // Auto-mostra controles em telas menores / mobile
+    if (window.innerWidth <= 820 || 'ontouchstart' in window) {
+      touchControls.classList.remove('hidden');
+      touchControls.classList.add('flex');
+    }
+
+    toggleControlsBtn.addEventListener('click', () => {
+      const hidden = touchControls.classList.contains('hidden');
+      touchControls.classList.toggle('hidden', !hidden);
+      touchControls.classList.toggle('flex', hidden);
+      playTone(hidden ? 520 : 320, 0.06, 'sine', 0.04);
+    });
+
+    document.getElementById('soundBtn').addEventListener('click', (e) => {
+      soundOn = !soundOn;
+      e.target.textContent = soundOn ? '🔊' : '🔇';
+    });
+
+    document.getElementById('fullscreenBtn').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+
+    document.getElementById('mapBtn').addEventListener('click', () => {
+      mapModal.classList.remove('hidden');
+      mapModal.classList.add('flex');
+    });
+    document.getElementById('closeMapBtn').addEventListener('click', () => {
+      mapModal.classList.add('hidden');
+      mapModal.classList.remove('flex');
+    });
+
+    function openPoiPopup(poi) {
+      if (activePoiId === poi.id) {
+        closePoiPopup();
         return;
       }
-      if (activePoiId !== poi.id) {
-        activePoiId = poi.id;
-        document.getElementById('popupTitle').textContent = poi.title;
-        document.getElementById('popupText').textContent = poi.text;
-        document.getElementById('popupActionRow').classList.toggle('hidden', !poi.isNext);
-        popup.classList.remove('popup-hidden');
-        popup.classList.add('popup-visible');
-        playTone(460, 0.06, 'triangle', 0.04);
+      activePoiId = poi.id;
+      popupIcon.textContent = poi.icon;
+      popupTitle.textContent = poi.title;
+      popupText.textContent = poi.text;
+      if (poi.isNext) {
+        popupActionRow.classList.remove('hidden');
+        popupActionRow.classList.add('flex');
+      } else {
+        popupActionRow.classList.add('hidden');
+        popupActionRow.classList.remove('flex');
       }
+      infoPopup.classList.remove('popup-hidden');
+      infoPopup.classList.add('popup-visible');
+      playTone(620, 0.07, 'triangle', 0.05);
+    }
+
+    function closePoiPopup() {
+      activePoiId = null;
+      infoPopup.classList.remove('popup-visible');
+      infoPopup.classList.add('popup-hidden');
+    }
+
+    document.getElementById('closePopupBtn').addEventListener('click', closePoiPopup);
+    document.getElementById('popupNextBtn').addEventListener('click', showNextPageModal);
+
+    function showNextPageModal() {
+      closePoiPopup();
+      document.getElementById('finalCoins').textContent = coins.filter(c => c.collected).length;
+      nextPageModal.classList.remove('hidden');
+      nextPageModal.classList.add('flex');
+      playTone(523, 0.1, 'square', 0.05);
+      setTimeout(() => playTone(659, 0.1, 'square', 0.05), 110);
+      setTimeout(() => playTone(784, 0.18, 'square', 0.05), 220);
+    }
+
+    document.getElementById('stayHereBtn').addEventListener('click', () => {
+      nextPageModal.classList.add('hidden');
+      nextPageModal.classList.remove('flex');
+      player.x = 1860;
+      reachedEnd = false;
+    });
+
+    document.getElementById('goPage2Btn').addEventListener('click', () => {
+      nextPageModal.classList.add('hidden');
+      nextPageModal.classList.remove('flex');
+      openPoiPopup({
+        id: 'p2info',
+        icon: '🚧',
+        title: 'Página 2 em Construção',
+        text: 'Me avise no chat para começarmos agora a Página 2: Posto & Rádio de Arneiroz!'
+      });
+    });
+
+    document.getElementById('retryBtn').addEventListener('click', resetPlayer);
+
+    function resetPlayer() {
+      player.x = 110;
+      player.y = 350;
+      player.vx = 0;
+      player.vy = 0;
+      player.dead = false;
+      player.grounded = false;
+      pointerActive = false;
+      pointerTargetX = null;
+      gameOverModal.classList.add('hidden');
+      gameOverModal.classList.remove('flex');
+      closePoiPopup();
+    }
+
+    // Cria as caixinhas suspensas DOM sobre cada ponto de interesse
+    const pinElements = pois.map((poi) => {
+      const btn = document.createElement('button');
+      btn.className = 'floating-pin pointer-events-auto pixel-btn flex items-center gap-1 px-2.5 py-1 text-sm font-bold ' +
+        (poi.isNext ? 'bg-emerald-400 text-stone-950' : 'bg-amber-300 text-stone-950 hover:bg-amber-200');
+      btn.innerHTML = `<span class="pixel-font text-[9px]">${poi.badge}</span><span class="hidden sm:inline">${poi.icon}</span>`;
+      btn.title = poi.title;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openPoiPopup(poi);
+      });
+      btn.addEventListener('touchstart', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        openPoiPopup(poi);
+      }, { passive: false });
+      poiPinsLayer.appendChild(btn);
+      return { poi, el: btn };
+    });
+
+    // =========================================================
+    // RESPONSIVIDADE E ESCALA DO CANVAS
+    // =========================================================
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function getScale() {
+      // Ajusta para o chão e o céu sempre caberem bem em qualquer tela
+      return Math.max(canvas.height / 600, 0.72);
+    }
+
+    // =========================================================
+    // ATUALIZAÇÃO DA FÍSICA E DO JOGO
+    // =========================================================
+    function triggerWaterDeath() {
+      if (player.dead) return;
+      player.dead = true;
+      playTone(180, 0.25, 'sawtooth', 0.06);
+      for (let i = 0; i < 24; i++) {
+        particles.push({
+          x: player.x + player.w / 2,
+          y: WATER_Y,
+          vx: (Math.random() - 0.5) * 8,
+          vy: -Math.random() * 8 - 2,
+          size: 4 + Math.random() * 6,
+          life: 40 + Math.random() * 20,
+          color: i % 2 === 0 ? '#e0f7fa' : '#4fc3f7'
+        });
+      }
+      setTimeout(() => {
+        gameOverModal.classList.remove('hidden');
+        gameOverModal.classList.add('flex');
+      }, 420);
     }
 
     function update() {
-      tick++;
+      timeTick += 1;
 
-      // Atualiza partículas de splash da água mesmo quando morto
-      for (let i = splashParticles.length - 1; i >= 0; i--) {
-        const sp = splashParticles[i];
-        sp.x += sp.vx;
-        sp.y += sp.vy;
-        sp.vy += 0.32;
-        sp.life--;
-        if (sp.life <= 0) splashParticles.splice(i, 1);
+      // Movimento de nuvens e pássaros
+      clouds.forEach(c => {
+        c.x -= c.spd;
+        if (c.x < -160) c.x = WORLD_WIDTH + 100;
+      });
+      birds.forEach(b => {
+        b.x += b.spd;
+        if (b.x > WORLD_WIDTH + 80) b.x = -60;
+      });
+
+      // Atualiza partículas
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.3;
+        p.life -= 1;
+        if (p.life <= 0) particles.splice(i, 1);
       }
 
-      if (isDead) return;
+      if (!player.dead) {
+        let moveDir = 0;
+        if (keys.left) moveDir -= 1;
+        if (keys.right) moveDir += 1;
 
-      // Movimento horizontal suave
-      let dir = 0;
-      if (keys.left) dir -= 1;
-      if (keys.right) dir += 1;
-
-      if (dir !== 0) {
-        player.vx = dir * player.speed;
-        player.facing = dir;
-        player.walkPhase += 0.28;
-      } else {
-        player.vx *= 0.72;
-        if (Math.abs(player.vx) < 0.15) player.vx = 0;
-        player.walkPhase = 0;
-      }
-
-      if (player.onGround) {
-        player.coyoteTimer = 7;
-      } else if (player.coyoteTimer > 0) {
-        player.coyoteTimer--;
-      }
-
-      if (keys.jump && player.coyoteTimer > 0) {
-        player.vy = player.jumpForce;
-        player.onGround = false;
-        player.coyoteTimer = 0;
-        playTone(390, 0.09, 'square', 0.035);
-      }
-
-      const prevBottom = player.y + player.h;
-      player.vy += player.gravity;
-      player.x += player.vx;
-      player.y += player.vy;
-
-      // Limites do mundo
-      player.x = Math.max(12, Math.min(WORLD_W - player.w - 12, player.x));
-
-      // Colisão com plataformas (somente por cima ao descer)
-      let landed = false;
-      if (player.vy >= 0) {
-        for (const p of platforms) {
-          const overlapsX = player.x + player.w > p.x + 2 && player.x < p.x + p.w - 2;
-          const nextBottom = player.y + player.h;
-          if (overlapsX && prevBottom <= p.y + 8 && nextBottom >= p.y) {
-            player.y = p.y - player.h;
-            player.vy = 0;
-            player.onGround = true;
-            landed = true;
-            break;
+        // Clique/toque direto na tela para andar
+        if (moveDir === 0 && pointerActive && pointerTargetX !== null) {
+          const dx = pointerTargetX - (player.x + player.w / 2);
+          if (Math.abs(dx) > 14) {
+            moveDir = dx > 0 ? 1 : -1;
           }
         }
-      }
 
-      if (!landed) {
-        const overWater = player.x + player.w / 2 < 528;
-        if (!overWater && player.y + player.h >= GROUND_Y) {
-          player.y = GROUND_Y - player.h;
-          player.vy = 0;
-          player.onGround = true;
+        player.vx = moveDir * MOVE_SPEED;
+        if (moveDir !== 0) {
+          player.facing = moveDir;
+          player.animTime += 0.22;
         } else {
-          player.onGround = false;
+          player.animTime = 0;
         }
-      }
 
-      // Perigo na Água: cair na água funda da barragem (fora das pedras e da ponte)
-      if (player.x + player.w / 2 < 528 && player.y + player.h >= GROUND_Y + 8) {
-        triggerWaterDeath();
-      }
+        player.x += player.vx;
+        if (player.x < 10) player.x = 10;
+        if (player.x > WORLD_WIDTH - player.w - 10) player.x = WORLD_WIDTH - player.w - 10;
 
-      // Ao passar da placa "EU ❤ ARNEIROZ" à direita, avança automaticamente para a Página 2
-      if (player.x + player.w >= WORLD_W - 22) {
-        if (document.getElementById('mapModal').classList.contains('hidden')) {
-          document.getElementById('mapModal').classList.remove('hidden');
-          window.selectFuturePage(2, 'Posto & Rádio');
-        }
-      }
+        // Gravidade e colisão vertical
+        const prevBottom = player.y + player.h;
+        player.vy += GRAVITY;
+        player.y += player.vy;
+        player.grounded = false;
 
-      // Câmera acompanha o jogador mantendo o mundo na largura visível
-      const visibleWorldW = canvas.width / viewScale;
-      const targetCam = player.x + player.w / 2 - visibleWorldW / 2;
-      const maxCam = Math.max(0, WORLD_W - visibleWorldW);
-      cameraX = Math.max(0, Math.min(maxCam, targetCam));
-
-      // Coleta de moedas
-      const pcx = player.x + player.w / 2;
-      const pcy = player.y + player.h / 2;
-      for (const c of coins) {
-        if (!c.collected && Math.hypot(pcx - c.x, pcy - c.y) < 28) {
-          c.collected = true;
-          const count = coins.filter(i => i.collected).length;
-          document.getElementById('coinCount').textContent = `${count}/${coins.length}`;
-          playTone(740, 0.07, 'triangle', 0.055);
-          setTimeout(() => playTone(988, 0.1, 'triangle', 0.055), 60);
-        }
-      }
-
-      // Verifica popup automático por proximidade
-      const currentPoi = pois.find(p => pcx >= p.x1 && pcx <= p.x2);
-      updatePopup(currentPoi || null);
-
-      // Move nuvens e pássaros
-      for (const cl of clouds) {
-        cl.x += cl.s;
-        if (cl.x > WORLD_W + 160) cl.x = -120;
-      }
-      for (const b of birds) {
-        b.x += b.speed;
-        if (b.x > WORLD_W + 40) b.x = -40;
-      }
-    }
-
-    function triggerWaterDeath() {
-      if (isDead) return;
-      isDead = true;
-      keys.left = false;
-      keys.right = false;
-      keys.jump = false;
-      playTone(220, 0.14, 'sawtooth', 0.06);
-      setTimeout(() => playTone(150, 0.22, 'sawtooth', 0.06), 90);
-
-      // Cria partículas de splash de água branca/azul
-      const cx = player.x + player.w / 2;
-      const cy = GROUND_Y + 6;
-      for (let i = 0; i < 22; i++) {
-        splashParticles.push({
-          x: cx + (Math.random() - 0.5) * 18,
-          y: cy,
-          vx: (Math.random() - 0.5) * 6.5,
-          vy: -3.5 - Math.random() * 6.5,
-          size: 4 + Math.random() * 5,
-          color: Math.random() > 0.45 ? '#e0f2fe' : '#38bdf8',
-          life: 28 + Math.random() * 18
-        });
-      }
-
-      setTimeout(() => {
-        document.getElementById('waterDeathModal').classList.remove('hidden');
-      }, 260);
-    }
-
-    function resetPlayer() {
-      isDead = false;
-      player.x = 56;
-      player.y = GROUND_Y - 126 - player.h;
-      player.vx = 0;
-      player.vy = 0;
-      player.onGround = true;
-      player.facing = 1;
-      player.walkPhase = 0;
-      splashParticles = [];
-      document.getElementById('waterDeathModal').classList.add('hidden');
-      playTone(520, 0.08, 'triangle', 0.05);
-    }
-
-    function drawSkyAndMountains() {
-      const bands = [
-        { y: 0, h: 64, c: '#1f368c' },
-        { y: 64, h: 62, c: '#3f55b8' },
-        { y: 126, h: 56, c: '#8157ad' },
-        { y: 182, h: 54, c: '#cf6f6e' },
-        { y: 236, h: 54, c: '#eb9657' },
-        { y: 290, h: 50, c: '#f9cb6b' }
-      ];
-      for (const b of bands) {
-        ctx.fillStyle = b.c;
-        ctx.fillRect(0, b.y, WORLD_W, b.h);
-      }
-
-      // Sol brilhante pixelado com halo em camadas
-      ctx.fillStyle = 'rgba(255, 224, 128, 0.25)';
-      ctx.fillRect(548, 122, 156, 156);
-      ctx.fillStyle = '#ffd66b';
-      ctx.fillRect(574, 148, 104, 104);
-      ctx.fillStyle = '#ffe999';
-      ctx.fillRect(588, 162, 76, 76);
-      ctx.fillStyle = '#fff9d6';
-      ctx.fillRect(604, 178, 44, 44);
-
-      // Nuvens em 2 camadas com parallax suave
-      for (const cl of clouds) {
-        const px = ((cl.x - cameraX * 0.25) % (WORLD_W + 160) + (WORLD_W + 160)) % (WORLD_W + 160) - 80;
-        ctx.fillStyle = '#19121c';
-        ctx.fillRect(px - 3, cl.y + 10, cl.w + 6, 26);
-        ctx.fillRect(px + 14, cl.y - 3, cl.w - 28, 16);
-        ctx.fillStyle = '#c7c9ff';
-        ctx.fillRect(px, cl.y + 14, cl.w, 19);
-        ctx.fillStyle = '#f5f4ff';
-        ctx.fillRect(px + 16, cl.y, cl.w - 32, 16);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(px + 20, cl.y + 2, cl.w - 40, 6);
-      }
-
-      // Pássaros pixelados
-      ctx.fillStyle = '#19121c';
-      for (const b of birds) {
-        const wing = Math.sin(tick * 0.16 + b.y) > 0 ? -4 : 3;
-        ctx.fillRect(b.x, b.y, 6, 3);
-        ctx.fillRect(b.x - 5, b.y + wing, 5, 3);
-        ctx.fillRect(b.x + 6, b.y + wing, 5, 3);
-      }
-
-      // Camada 1 (fundo): Serras distantes azuladas/roxas com parallax
-      ctx.fillStyle = '#485296';
-      for (let x = -60; x < WORLD_W + 80; x += 36) {
-        const sx = x - cameraX * 0.12;
-        const h = 76 + Math.round(Math.sin(x * 0.014) * 28);
-        ctx.fillRect(sx, 336 - h, 38, h + 30);
-      }
-      ctx.fillStyle = '#333b75';
-      for (let x = -40; x < WORLD_W + 80; x += 30) {
-        const sx = x - cameraX * 0.18;
-        const h = 50 + Math.round(Math.cos(x * 0.021) * 20);
-        ctx.fillRect(sx, 344 - h, 32, h + 28);
-      }
-
-      // Camada 2 (intermediária): Morros com vegetação da Caatinga
-      ctx.fillStyle = '#1f523a';
-      for (let x = -20; x < WORLD_W + 60; x += 26) {
-        const hx = x - cameraX * 0.08;
-        const h = 28 + Math.round(Math.sin(x * 0.032 + 1) * 14);
-        ctx.fillRect(hx, 362 - h, 28, h + 62);
-      }
-      ctx.fillStyle = '#2d734f';
-      for (let x = -20; x < WORLD_W + 60; x += 48) {
-        const hx = x - cameraX * 0.08;
-        const h = 20 + Math.round(Math.cos(x * 0.035) * 10);
-        ctx.fillRect(hx + 6, 362 - h, 18, 8);
-      }
-    }
-
-    function drawTrees() {
-      const trees = [
-        { x: 540, y: 266, r: 34 },
-        { x: 616, y: 238, r: 46 },
-        { x: 1148, y: 228, r: 48 }
-      ];
-      for (const t of trees) {
-        // Tronco texturizado com sombra
-        ctx.fillStyle = '#19121c';
-        ctx.fillRect(t.x + 20, t.y + 52, 24, 140);
-        ctx.fillStyle = '#5c321e';
-        ctx.fillRect(t.x + 23, t.y + 54, 18, 138);
-        ctx.fillStyle = '#854c2e';
-        ctx.fillRect(t.x + 26, t.y + 54, 6, 136);
-
-        // Copa com contorno escuro e 3 tons de verde
-        ctx.fillStyle = '#19121c';
-        ctx.beginPath();
-        ctx.arc(t.x + 32, t.y + 30, t.r + 4, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#165e31';
-        ctx.beginPath();
-        ctx.arc(t.x + 32, t.y + 30, t.r, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#22994a';
-        ctx.beginPath();
-        ctx.arc(t.x + 26, t.y + 22, t.r * 0.72, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#52e06e';
-        ctx.fillRect(t.x + 12, t.y + 4, 24, 14);
-        ctx.fillRect(t.x + 30, t.y + 20, 22, 12);
-      }
-    }
-
-    function drawGroundAndEntrada() {
-      // Grama + Terra na área do Balneário e Entrada (lado direito)
-      ctx.fillStyle = '#19121c';
-      ctx.fillRect(528, GROUND_Y, WORLD_W - 528, WORLD_H - GROUND_Y);
-
-      ctx.fillStyle = '#78482c';
-      ctx.fillRect(528, GROUND_Y + 20, WORLD_W - 528, WORLD_H - GROUND_Y - 20);
-      ctx.fillStyle = '#22c55e';
-      ctx.fillRect(528, GROUND_Y, WORLD_W - 528, 18);
-      ctx.fillStyle = '#4ade80';
-      ctx.fillRect(528, GROUND_Y, WORLD_W - 528, 6);
-
-      // Calçamento cinza intertravado sob o letreiro "EU ❤ ARNEIROZ"
-      ctx.fillStyle = '#19121c';
-      ctx.fillRect(688, GROUND_Y - 2, 464, 126);
-      for (let r = 0; r < 6; r++) {
-        for (let c = 0; c < 18; c++) {
-          const bx = 694 + c * 25 + (r % 2) * 8;
-          const by = GROUND_Y + 2 + r * 20;
-          if (bx < 1144) {
-            ctx.fillStyle = (r + c) % 2 === 0 ? '#d2d7e0' : '#b4bcc8';
-            ctx.fillRect(bx, by, 22, 16);
+        for (const plat of platforms) {
+          const overlapX = player.x + player.w > plat.x + 4 && player.x < plat.x + plat.w - 4;
+          if (overlapX && player.vy >= 0 && prevBottom <= plat.y + 18 && player.y + player.h >= plat.y) {
+            player.y = plat.y - player.h;
+            player.vy = 0;
+            player.grounded = true;
           }
         }
+
+        // Verifica queda na água da barragem
+        const centerX = player.x + player.w / 2;
+        const overWater = waterZones.some(z => centerX > z.x && centerX < z.x + z.w);
+        if (overWater && player.y + player.h > WATER_Y + 6) {
+          triggerWaterDeath();
+        }
+
+        // Coleta de moedas
+        let collectedCount = 0;
+        coins.forEach(c => {
+          if (!c.collected) {
+            const dist = Math.hypot((player.x + player.w / 2) - c.x, (player.y + player.h / 2) - c.y);
+            if (dist < 34) {
+              c.collected = true;
+              playTone(880, 0.08, 'square', 0.04);
+              setTimeout(() => playTone(1174, 0.12, 'square', 0.04), 60);
+              for (let i = 0; i < 10; i++) {
+                particles.push({
+                  x: c.x, y: c.y,
+                  vx: (Math.random() - 0.5) * 5,
+                  vy: (Math.random() - 0.5) * 5 - 1,
+                  size: 4, life: 22, color: '#fde047'
+                });
+              }
+            }
+          }
+          if (c.collected) collectedCount++;
+        });
+        document.getElementById('coinHud').textContent = `🪙 ${collectedCount}/${coins.length}`;
+
+        // Passou da placa EU ❤️ ARNEIROZ -> vai para Página 2
+        if (player.x > 1995 && !reachedEnd) {
+          reachedEnd = true;
+          showNextPageModal();
+        }
       }
 
-      // Poste duplo alto atrás do monumento
-      ctx.fillStyle = '#19121c';
-      ctx.fillRect(912, 118, 12, 210);
-      ctx.fillStyle = '#8b96a8';
-      ctx.fillRect(915, 120, 6, 208);
-      ctx.fillRect(886, 120, 64, 6);
+      // Câmera suave
+      const scale = getScale();
+      const viewW = canvas.width / scale;
+      const targetCam = player.x + player.w / 2 - viewW * 0.42;
+      cameraX += (targetCam - cameraX) * 0.1;
+      cameraX = Math.max(0, Math.min(WORLD_WIDTH - viewW, cameraX));
+    }
 
-      // Base cinza do letreiro "TERRA DA PAZ"
-      ctx.fillStyle = '#19121c';
-      ctx.fillRect(710, 326, 420, 56);
-      ctx.fillStyle = '#47505c';
-      ctx.fillRect(714, 330, 412, 48);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 16px "Press Start 2P", monospace';
-      ctx.fillText('TERRA DA PAZ', 808, 362);
+    // =========================================================
+    // RENDERIZAÇÃO PIXEL ART COM PROFUNDIDADE
+    // =========================================================
+    function drawSkyAndParallax(scale) {
+      const w = canvas.width / scale;
+      const h = canvas.height / scale;
 
-      // Letras coloridas "EU ♥ ARNEIROZ"
-      const letters = [
-        { ch: 'E', col: '#22c55e', x: 724 },
-        { ch: 'U', col: '#eab308', x: 758 },
-        { ch: '♥', col: '#ef4444', x: 792 },
-        { ch: 'A', col: '#16a34a', x: 832 },
-        { ch: 'R', col: '#3b82f6', x: 866 },
-        { ch: 'N', col: '#f97316', x: 900 },
-        { ch: 'E', col: '#f472b6', x: 934 },
-        { ch: 'I', col: '#38bdf8', x: 968 },
-        { ch: 'R', col: '#ef4444', x: 996 },
-        { ch: 'O', col: '#f8fafc', x: 1030 },
-        { ch: 'Z', col: '#e879f9', x: 1066 }
+      // Céu em faixas estilo pôr do sol no sertão
+      const bands = [
+        { y: 0, h: 100, c: '#2d1b69' },
+        { y: 100, h: 85, c: '#6a1b9a' },
+        { y: 185, h: 80, c: '#c2185b' },
+        { y: 265, h: 75, c: '#ef6c00' },
+        { y: 340, h: h, c: '#ffb74d' }
       ];
-      ctx.font = 'bold 26px "Press Start 2P", monospace';
-      for (const l of letters) {
-        ctx.fillStyle = '#19121c';
-        ctx.fillText(l.ch, l.x - 3, 320);
-        ctx.fillText(l.ch, l.x + 3, 320);
-        ctx.fillText(l.ch, l.x, 317);
-        ctx.fillText(l.ch, l.x, 323);
-        ctx.fillStyle = l.col;
-        ctx.fillText(l.ch, l.x, 320);
-      }
+      bands.forEach(b => {
+        ctx.fillStyle = b.c;
+        ctx.fillRect(0, b.y, w + 10, b.h);
+      });
 
-      // Correntes entre os 4 balizadores coloridos
-      const bollardXs = [760, 875, 995, 1115];
-      ctx.strokeStyle = '#19121c';
-      ctx.lineWidth = 3;
-      for (let i = 0; i < bollardXs.length - 1; i++) {
+      // Sol poente com halo quente
+      const sunX = 160 - cameraX * 0.05;
+      ctx.fillStyle = 'rgba(255, 167, 38, 0.28)';
+      ctx.fillRect(sunX - 66, 170, 132, 132);
+      ctx.fillStyle = '#ff9800';
+      ctx.fillRect(sunX - 44, 192, 88, 88);
+      ctx.fillStyle = '#ffe082';
+      ctx.fillRect(sunX - 30, 206, 60, 60);
+
+      // Nuvens em parallax (tons rosados e alaranjados do entardecer)
+      clouds.forEach(c => {
+        const cx = c.x - cameraX * 0.15;
+        ctx.fillStyle = '#ffe0b2';
+        ctx.fillRect(cx, c.y, 76 * c.s, 18 * c.s);
+        ctx.fillRect(cx + 12 * c.s, c.y - 12 * c.s, 48 * c.s, 14 * c.s);
+        ctx.fillStyle = '#f48fb1';
+        ctx.fillRect(cx, c.y + 12 * c.s, 76 * c.s, 6 * c.s);
+      });
+
+      // Pássaros
+      ctx.fillStyle = '#1f2937';
+      birds.forEach(b => {
+        const bx = b.x - cameraX * 0.25;
+        const flap = Math.sin(timeTick * 0.16 + b.phase) * 4;
+        ctx.fillRect(bx, b.y, 4, 4);
+        ctx.fillRect(bx - 5, b.y - 2 + flap, 5, 3);
+        ctx.fillRect(bx + 4, b.y - 2 + flap, 5, 3);
+      });
+
+      // Serras distantes (parallax 0.2)
+      ctx.fillStyle = '#5c6bc0';
+      for (let x = -200; x < WORLD_WIDTH; x += 260) {
+        const mx = x - cameraX * 0.2;
         ctx.beginPath();
-        ctx.moveTo(bollardXs[i], GROUND_Y - 22);
-        ctx.quadraticCurveTo((bollardXs[i] + bollardXs[i + 1]) / 2, GROUND_Y - 2, bollardXs[i + 1], GROUND_Y - 22);
-        ctx.stroke();
+        ctx.moveTo(mx, 440);
+        ctx.lineTo(mx + 130, 260);
+        ctx.lineTo(mx + 260, 440);
+        ctx.fill();
+      }
+
+      // Morros da caatinga (parallax 0.4)
+      ctx.fillStyle = '#2e7d32';
+      for (let x = -150; x < WORLD_WIDTH; x += 220) {
+        const hx = x - cameraX * 0.4;
+        ctx.fillRect(hx, 375, 220, 120);
+        ctx.fillStyle = '#388e3c';
+        ctx.fillRect(hx + 24, 355, 160, 28);
+        ctx.fillStyle = '#2e7d32';
       }
     }
 
-    function drawBarragemAndBridge() {
-      // Fundo da represa acima da barragem (lado esquerdo)
-      ctx.fillStyle = '#245e6e';
-      ctx.fillRect(0, 320, 528, 52);
+    function drawTree(x, y, size = 1) {
+      // Tronco detalhado
+      ctx.fillStyle = '#4e342e';
+      ctx.fillRect(x - 10 * size, y - 64 * size, 20 * size, 64 * size);
+      ctx.fillStyle = '#6d4c41';
+      ctx.fillRect(x - 4 * size, y - 64 * size, 8 * size, 64 * size);
 
-      // Barragem / Água caindo com espuma branca animada
-      ctx.fillStyle = '#19121c';
-      ctx.fillRect(0, 366, 532, WORLD_H - 366);
-      for (let x = 0; x < 528; x += 18) {
-        const wave = Math.sin(tick * 0.14 + x * 0.06) * 7;
-        ctx.fillStyle = '#2f8ec4';
-        ctx.fillRect(x, 372 + wave, 18, WORLD_H - 372);
-        ctx.fillStyle = '#7dd3fc';
-        ctx.fillRect(x + 3, 370 + wave, 10, 32);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 2, 396 + wave * 0.6, 12, 10);
-        ctx.fillRect(x + 4, 468 - wave * 0.5, 10, 12);
-      }
-
-      // Pilares da ponte à esquerda
-      for (const px of [55, 160, 265]) {
-        ctx.fillStyle = '#19121c';
-        ctx.fillRect(px - 3, GROUND_Y - 102, 24, 152);
-        ctx.fillStyle = '#9aa1a8';
-        ctx.fillRect(px, GROUND_Y - 100, 18, 148);
-      }
-
-      // Placa "SEGUIR → PÁG. 2" após o letreiro "EU ❤ ARNEIROZ"
-      ctx.fillStyle = '#19121c';
-      ctx.fillRect(1188, GROUND_Y - 62, 68, 38);
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(1192, GROUND_Y - 58, 60, 30);
-      ctx.fillStyle = '#19121c';
-      ctx.font = 'bold 14px "Press Start 2P", monospace';
-      ctx.fillText('P2→', 1200, GROUND_Y - 37);
-      ctx.fillRect(1218, GROUND_Y - 24, 8, 24);
+      // Copa em múltiplos tons de verde
+      ctx.fillStyle = '#1b5e20';
+      ctx.fillRect(x - 44 * size, y - 106 * size, 88 * size, 48 * size);
+      ctx.fillStyle = '#2e7d32';
+      ctx.fillRect(x - 38 * size, y - 122 * size, 76 * size, 52 * size);
+      ctx.fillStyle = '#4caf50';
+      ctx.fillRect(x - 28 * size, y - 116 * size, 42 * size, 24 * size);
+      ctx.fillStyle = '#81c784';
+      ctx.fillRect(x - 20 * size, y - 110 * size, 18 * size, 10 * size);
     }
 
-    function drawPlatforms() {
-      for (const p of platforms) {
+    function drawWorldScenery() {
+      // Árvores ao fundo (Balneário e entrada)
+      [960, 1120, 1280, 1460, 1840, 2000].forEach((tx, idx) => {
+        drawTree(tx, BASE_GROUND_Y, idx % 2 === 0 ? 1.0 : 0.85);
+      });
+
+      // Prédio / Quiosque do Balneário
+      const bx = 1070;
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(bx, BASE_GROUND_Y - 125, 190, 125);
+      ctx.fillStyle = '#fff8e1';
+      ctx.fillRect(bx + 10, BASE_GROUND_Y - 95, 170, 95);
+      // Telhado de telha colonial
+      ctx.fillStyle = '#bf360c';
+      ctx.fillRect(bx - 16, BASE_GROUND_Y - 135, 222, 26);
+      ctx.fillStyle = '#e64a19';
+      ctx.fillRect(bx - 10, BASE_GROUND_Y - 142, 210, 10);
+      // Porta e janelas
+      ctx.fillStyle = '#3e2723';
+      ctx.fillRect(bx + 76, BASE_GROUND_Y - 58, 38, 58);
+      ctx.fillStyle = '#4fc3f7';
+      ctx.fillRect(bx + 26, BASE_GROUND_Y - 62, 34, 28);
+      ctx.fillRect(bx + 130, BASE_GROUND_Y - 62, 34, 28);
+      // Plaquinha
+      ctx.fillStyle = '#19121c';
+      ctx.fillRect(bx + 42, BASE_GROUND_Y - 118, 106, 22);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 16px VT323';
+      ctx.fillText('BALNEÁRIO', bx + 62, BASE_GROUND_Y - 102);
+
+      // Postes de iluminação
+      [1495, 1785].forEach(px => {
+        ctx.fillStyle = '#546e7a';
+        ctx.fillRect(px, BASE_GROUND_Y - 165, 8, 165);
+        ctx.fillStyle = '#eceff1';
+        ctx.fillRect(px - 14, BASE_GROUND_Y - 168, 36, 6);
+        ctx.fillStyle = '#fff59d';
+        ctx.fillRect(px - 14, BASE_GROUND_Y - 162, 10, 6);
+        ctx.fillRect(px + 12, BASE_GROUND_Y - 162, 10, 6);
+      });
+
+      // Letreiro icônico: EU ❤️ ARNEIROZ — TERRA DA PAZ
+      const lx = 1430;
+      const ly = BASE_GROUND_Y;
+      // Base escura
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(lx, ly - 44, 440, 44);
+      ctx.fillStyle = '#37474f';
+      ctx.fillRect(lx, ly - 44, 440, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 18px "Press Start 2P"';
+      ctx.fillText('TERRA DA PAZ', lx + 112, ly - 14);
+
+      const letters = [
+        { ch: 'E', c: '#22c55e', x: 10 },
+        { ch: 'U', c: '#facc15', x: 52 },
+        { ch: '❤', c: '#ef4444', x: 100 },
+        { ch: 'A', c: '#22c55e', x: 152 },
+        { ch: 'R', c: '#3b82f6', x: 194 },
+        { ch: 'N', c: '#f97316', x: 236 },
+        { ch: 'E', c: '#f472b6', x: 278 },
+        { ch: 'I', c: '#3b82f6', x: 320 },
+        { ch: 'R', c: '#ef4444', x: 344 },
+        { ch: 'O', c: '#f8fafc', x: 382 },
+        { ch: 'Z', c: '#ec4899', x: 416 }
+      ];
+      ctx.font = 'bold 34px "Press Start 2P"';
+      letters.forEach(l => {
+        ctx.fillStyle = '#111827';
+        ctx.fillText(l.ch, lx + l.x + 3, ly - 52);
+        ctx.fillStyle = l.c;
+        ctx.fillText(l.ch, lx + l.x, ly - 55);
+      });
+
+      // Balizadores coloridos na frente do letreiro
+      const bollards = [
+        { x: 1470, c: '#facc15' },
+        { x: 1580, c: '#ef4444' },
+        { x: 1690, c: '#22c55e' },
+        { x: 1800, c: '#f97316' }
+      ];
+      bollards.forEach(b => {
         ctx.fillStyle = '#19121c';
-        ctx.fillRect(p.x - 3, p.y - 3, p.w + 6, p.h + 6);
-        if (p.type === 'bollard') {
-          ctx.fillStyle = p.color;
-          ctx.fillRect(p.x, p.y, p.w, p.h);
-          ctx.fillStyle = 'rgba(255,255,255,0.35)';
-          ctx.fillRect(p.x + 3, p.y + 3, 5, p.h - 6);
-        } else if (p.type === 'rock') {
-          ctx.fillStyle = '#a66942';
-          ctx.fillRect(p.x, p.y, p.w, p.h);
-          ctx.fillStyle = '#d4946a';
-          ctx.fillRect(p.x + 6, p.y + 6, p.w - 18, 10);
-        } else if (p.type === 'bridge') {
-          ctx.fillStyle = '#c8bd9f';
-          ctx.fillRect(p.x, p.y, p.w, p.h);
-          ctx.fillStyle = '#8d846e';
-          ctx.fillRect(p.x, p.y + 12, p.w, 12);
+        ctx.fillRect(b.x - 2, ly - 38, 16, 38);
+        ctx.fillStyle = b.c;
+        ctx.fillRect(b.x, ly - 36, 12, 34);
+      });
+
+      // Placa de seguir para a Página 2
+      const sx = 2010;
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(sx + 26, BASE_GROUND_Y - 82, 12, 82);
+      ctx.fillStyle = '#19121c';
+      ctx.fillRect(sx - 4, BASE_GROUND_Y - 94, 74, 34);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(sx, BASE_GROUND_Y - 90, 66, 26);
+      ctx.fillStyle = '#14532d';
+      ctx.font = 'bold 11px "Press Start 2P"';
+      ctx.fillText('P2 →', sx + 10, BASE_GROUND_Y - 72);
+    }
+
+    function drawPlatformsAndWater() {
+      // Água animada da barragem
+      for (const wz of waterZones) {
+        ctx.fillStyle = '#0277bd';
+        ctx.fillRect(wz.x, WATER_Y, wz.w, 180);
+        ctx.fillStyle = '#039be5';
+        ctx.fillRect(wz.x, WATER_Y, wz.w, 18);
+        // Espuma em movimento
+        ctx.fillStyle = '#e0f7fa';
+        for (let wx = wz.x; wx < wz.x + wz.w; wx += 28) {
+          const wave = Math.sin(timeTick * 0.12 + wx * 0.08) * 3;
+          ctx.fillRect(wx, WATER_Y + wave, 18, 5);
+        }
+      }
+
+      // Plataformas
+      for (const plat of platforms) {
+        if (plat.type === 'bridge') {
+          // Pilares da ponte
+          ctx.fillStyle = '#78909c';
+          ctx.fillRect(80, plat.y + plat.h, 30, 180);
+          ctx.fillRect(250, plat.y + plat.h, 30, 180);
+          // Pista de concreto da ponte
+          ctx.fillStyle = '#37474f';
+          ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+          ctx.fillStyle = '#b0bec5';
+          ctx.fillRect(plat.x, plat.y, plat.w, 8);
           // Guarda-corpo
-          ctx.fillStyle = '#19121c';
-          ctx.fillRect(p.x, p.y - 14, p.w, 5);
+          ctx.fillStyle = '#cfd8dc';
+          ctx.fillRect(plat.x, plat.y - 26, plat.w, 5);
+          for (let rx = plat.x + 12; rx < plat.x + plat.w; rx += 46) {
+            ctx.fillRect(rx, plat.y - 26, 6, 26);
+          }
+        } else if (plat.type === 'stone') {
+          ctx.fillStyle = '#5d4037';
+          ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+          ctx.fillStyle = '#8d6e63';
+          ctx.fillRect(plat.x + 4, plat.y, plat.w - 8, 10);
+          ctx.fillStyle = '#4caf50';
+          ctx.fillRect(plat.x + 8, plat.y, 26, 5);
+        } else {
+          // Calçadão intertravado + terra
+          ctx.fillStyle = '#6d4c41';
+          ctx.fillRect(plat.x, plat.y + 18, plat.w, plat.h);
+          ctx.fillStyle = '#90a4ae';
+          ctx.fillRect(plat.x, plat.y, plat.w, 22);
+          ctx.fillStyle = '#cfd8dc';
+          for (let px = plat.x; px < plat.x + plat.w; px += 28) {
+            ctx.fillRect(px, plat.y + 2, 24, 8);
+            ctx.fillRect(px + 12, plat.y + 12, 22, 8);
+          }
         }
       }
     }
 
     function drawCoins() {
-      const bob = Math.sin(tick * 0.1) * 5;
-      for (const c of coins) {
-        if (c.collected) continue;
+      coins.forEach(c => {
+        if (c.collected) return;
+        const bob = Math.sin(timeTick * 0.1 + c.x * 0.05) * 4;
+        const cy = c.y + bob;
         ctx.fillStyle = '#19121c';
-        ctx.beginPath();
-        ctx.arc(c.x, c.y + bob, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
-        ctx.arc(c.x, c.y + bob, 8, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(c.x - 11, cy - 13, 22, 26);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(c.x - 8, cy - 10, 16, 20);
         ctx.fillStyle = '#fef08a';
-        ctx.fillRect(c.x - 2, c.y - 5 + bob, 3, 10);
-      }
+        ctx.fillRect(c.x - 3, cy - 7, 6, 14);
+      });
     }
 
     function drawPlayer() {
-      if (isDead) return;
-      const px = Math.round(player.x);
-      const py = Math.round(player.y);
-      const f = player.facing;
-      const walking = Math.abs(player.vx) > 0.35 && player.onGround;
-      const stride = walking ? Math.sin(player.walkPhase) * 5 : (player.onGround ? 0 : 3);
-      const breathe = player.onGround && !walking ? Math.round(Math.sin(tick * 0.1) * 1.2) : 0;
+      if (player.dead) return;
+      ctx.save();
+      const cx = player.x + player.w / 2;
+      const cy = player.y + player.h / 2;
+      ctx.translate(cx, cy);
+      ctx.scale(player.facing, 1);
+
+      const walk = player.grounded && Math.abs(player.vx) > 0.2 ? Math.sin(player.animTime) * 5 : 0;
+      const breathe = player.grounded && Math.abs(player.vx) < 0.2 ? Math.sin(timeTick * 0.08) * 1.2 : 0;
 
       // Sombra no chão
-      ctx.fillStyle = 'rgba(25,18,28,0.34)';
-      ctx.fillRect(px + 2, py + player.h - 2, player.w - 4, 7);
+      if (player.grounded) {
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(-14, 21, 28, 6);
+      }
 
-      // Mochila nas costas
-      const packX = f === 1 ? px - 5 : px + player.w - 4;
+      // Mochila
       ctx.fillStyle = '#19121c';
-      ctx.fillRect(packX, py + 17 + breathe, 9, 17);
-      ctx.fillStyle = '#8f4d28';
-      ctx.fillRect(packX + 2, py + 19 + breathe, 5, 13);
-      ctx.fillStyle = '#c47b47';
-      ctx.fillRect(packX + 2, py + 21 + breathe, 5, 4);
+      ctx.fillRect(-19, -4 + breathe, 11, 20);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(-17, -2 + breathe, 8, 16);
 
-      // Pernas (calça jeans escura) e tênis vermelho com sola branca
-      ctx.fillStyle = '#19121c';
-      ctx.fillRect(px + 5, py + 32, 9, 18);
-      ctx.fillRect(px + 16, py + 32, 9, 18);
-
-      ctx.fillStyle = '#24304f';
-      ctx.fillRect(px + 6, py + 33 + stride * 0.4, 7, 10);
-      ctx.fillRect(px + 17, py + 33 - stride * 0.4, 7, 10);
-
-      // Tênis vermelho + sola branca
+      // Pernas e tênis vermelho com sola branca
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-10 - walk * 0.5, 10, 8, 10);
+      ctx.fillRect(2 + walk * 0.5, 10, 8, 10);
       ctx.fillStyle = '#dc2626';
-      ctx.fillRect(px + 4, py + 42 + stride * 0.4, 10, 5);
-      ctx.fillRect(px + 16, py + 42 - stride * 0.4, 10, 5);
+      ctx.fillRect(-10 - walk * 0.5, 18, 11, 6);
+      ctx.fillRect(2 + walk * 0.5, 18, 11, 6);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(px + 4, py + 46 + stride * 0.4, 10, 2);
-      ctx.fillRect(px + 16, py + 46 - stride * 0.4, 10, 2);
+      ctx.fillRect(-10 - walk * 0.5, 22, 11, 2);
+      ctx.fillRect(2 + walk * 0.5, 22, 11, 2);
 
-      // Jaqueta vermelha aberta + camiseta branca por dentro
+      // Jaqueta vermelha com brilho
       ctx.fillStyle = '#19121c';
-      ctx.fillRect(px + 2, py + 16 + breathe, 26, 18);
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(px + 4, py + 18 + breathe, 22, 14);
-      // Brilho na jaqueta
-      ctx.fillStyle = '#f87171';
-      ctx.fillRect(px + 5, py + 19 + breathe, 6, 4);
-      // Camiseta branca central
-      ctx.fillStyle = '#fff9ee';
-      ctx.fillRect(px + 12, py + 18 + breathe, 6, 14);
-
-      // Braço animado
-      ctx.fillStyle = '#19121c';
-      ctx.fillRect(f === 1 ? px + 18 : px + 3, py + 20 + breathe - stride * 0.3, 8, 12);
-      ctx.fillStyle = '#b91c1c';
-      ctx.fillRect(f === 1 ? px + 19 : px + 4, py + 21 + breathe - stride * 0.3, 6, 7);
-      ctx.fillStyle = '#f2be8d';
-      ctx.fillRect(f === 1 ? px + 19 : px + 4, py + 27 + breathe - stride * 0.3, 6, 4);
+      ctx.fillRect(-12, -6 + breathe, 24, 18);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-10, -4 + breathe, 20, 14);
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillRect(-8, -3 + breathe, 5, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(2, -4 + breathe, 4, 14);
 
       // Cabeça e rosto
       ctx.fillStyle = '#19121c';
-      ctx.fillRect(px + 3, py + 2 + breathe, 24, 16);
-      ctx.fillStyle = '#f2be8d';
-      ctx.fillRect(px + 6, py + 6 + breathe, 18, 10);
-      // Bochecha suave
-      ctx.fillStyle = '#e89974';
-      ctx.fillRect(f === 1 ? px + 17 : px + 8, py + 12 + breathe, 4, 2);
-
-      // Cabelo castanho espetado com sombra e brilho
-      ctx.fillStyle = '#19121c';
-      ctx.fillRect(px + 1, py - 1 + breathe, 28, 9);
-      ctx.fillStyle = '#4a2514';
-      ctx.fillRect(px + 3, py + breathe, 24, 8);
-      ctx.fillStyle = '#754126';
-      ctx.fillRect(px + 5, py + 1 + breathe, 14, 4);
-      ctx.fillStyle = '#9c5a38';
-      ctx.fillRect(px + 8, py + 1 + breathe, 6, 2);
-      // Franja lateral
-      ctx.fillStyle = '#4a2514';
-      ctx.fillRect(f === 1 ? px + 3 : px + 19, py + 6 + breathe, 8, 6);
-
-      // Olho expressivo com brilho branco
-      const eyeX = f === 1 ? px + 18 : px + 9;
-      ctx.fillStyle = '#19121c';
-      ctx.fillRect(eyeX, py + 9 + breathe, 3, 4);
+      ctx.fillRect(-13, -26 + breathe, 26, 21);
+      ctx.fillStyle = '#ffdbb5';
+      ctx.fillRect(-10, -22 + breathe, 20, 16);
+      // Cabelo castanho detalhado
+      ctx.fillStyle = '#5d341a';
+      ctx.fillRect(-13, -26 + breathe, 26, 9);
+      ctx.fillRect(-13, -22 + breathe, 6, 12);
+      ctx.fillStyle = '#8b5a2b';
+      ctx.fillRect(-8, -24 + breathe, 14, 4);
+      // Olho expressivo
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(4, -16 + breathe, 4, 6);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(eyeX + (f === 1 ? 1 : 0), py + 9 + breathe, 1, 1);
-    }
-
-    function drawSplashParticles() {
-      for (const sp of splashParticles) {
-        ctx.fillStyle = '#19121c';
-        ctx.fillRect(sp.x - 1, sp.y - 1, sp.size + 2, sp.size + 2);
-        ctx.fillStyle = sp.color;
-        ctx.fillRect(sp.x, sp.y, sp.size, sp.size);
-      }
-    }
-
-    function render() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.save();
-      ctx.scale(viewScale, viewScale);
-      ctx.translate(-cameraX, 0);
-
-      drawSkyAndMountains();
-      drawTrees();
-      drawBarragemAndBridge();
-      drawGroundAndEntrada();
-      drawPlatforms();
-      drawCoins();
-      drawPlayer();
-      drawSplashParticles();
+      ctx.fillRect(5, -15 + breathe, 2, 2);
 
       ctx.restore();
     }
 
-    function loop() {
-      update();
-      render();
-      requestAnimationFrame(loop);
+    function updatePoiPins(scale) {
+      pinElements.forEach(({ poi, el }) => {
+        const sx = (poi.x - cameraX) * scale;
+        const sy = poi.y * scale;
+        el.style.left = `${sx}px`;
+        el.style.top = `${sy}px`;
+        el.style.display = (sx >= -40 && sx <= canvas.width + 40) ? 'flex' : 'none';
+      });
     }
 
-    // Teclado
-    window.addEventListener('keydown', (e) => {
-      const k = e.key.toLowerCase();
-      if (k === 'arrowleft' || k === 'a') keys.left = true;
-      if (k === 'arrowright' || k === 'd') keys.right = true;
-      if (k === 'arrowup' || k === 'w' || k === ' ') {
-        if (k === ' ' || k === 'arrowup') e.preventDefault();
-        keys.jump = true;
-      }
-    });
-    window.addEventListener('keyup', (e) => {
-      const k = e.key.toLowerCase();
-      if (k === 'arrowleft' || k === 'a') keys.left = false;
-      if (k === 'arrowright' || k === 'd') keys.right = false;
-      if (k === 'arrowup' || k === 'w' || k === ' ') keys.jump = false;
-    });
+    function render() {
+      const scale = getScale();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Touch
-    document.querySelectorAll('.touch-btn[data-key]').forEach(btn => {
-      const key = btn.dataset.key;
-      const down = (e) => { e.preventDefault(); keys[key] = true; btn.classList.add('is-active'); };
-      const up = (e) => { e.preventDefault(); keys[key] = false; btn.classList.remove('is-active'); };
-      btn.addEventListener('mousedown', down);
-      btn.addEventListener('mouseup', up);
-      btn.addEventListener('mouseleave', up);
-      btn.addEventListener('touchstart', down, { passive: false });
-      btn.addEventListener('touchend', up, { passive: false });
-      btn.addEventListener('touchcancel', up, { passive: false });
-    });
+      ctx.save();
+      ctx.scale(scale, scale);
 
-    // Som
-    document.getElementById('soundBtn').addEventListener('click', () => {
-      soundOn = !soundOn;
-      document.getElementById('soundIcon').textContent = soundOn ? '🔊' : '🔇';
-      if (soundOn) playTone(660, 0.08);
-    });
+      drawSkyAndParallax(scale);
 
-    // Botão de mostrar/esconder controles touch
-    const touchControlsBar = document.getElementById('touchControlsBar');
-    const controlsToggleBtn = document.getElementById('controlsToggleBtn');
-    controlsToggleBtn.addEventListener('click', () => {
-      controlsVisible = !controlsVisible;
-      touchControlsBar.classList.toggle('hidden', !controlsVisible);
-      controlsToggleBtn.classList.toggle('bg-emerald-500', controlsVisible);
-      controlsToggleBtn.classList.toggle('bg-purple-500', !controlsVisible);
-      playTone(controlsVisible ? 580 : 380, 0.06, 'triangle', 0.04);
-    });
+      ctx.save();
+      ctx.translate(-cameraX, 0);
+      drawWorldScenery();
+      drawPlatformsAndWater();
+      drawCoins();
+      drawPlayer();
 
-    // Botão Tentar Novamente (após cair na água)
-    document.getElementById('retryBtn').addEventListener('click', resetPlayer);
+      // Partículas
+      particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      });
+      ctx.restore();
 
-    // Fullscreen
-    document.getElementById('fullscreenBtn').addEventListener('click', () => {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
-      }
-    });
+      ctx.restore();
 
-    // Mapa & Seguir
-    const mapModal = document.getElementById('mapModal');
-    window.closeMap = () => mapModal.classList.add('hidden');
-    window.selectFuturePage = (num, name) => {
-      document.getElementById('mapStatusText').innerHTML =
-        `<strong class="text-amber-300">Página ${num} — ${name}:</strong> Será a próxima etapa que vamos construir juntos!`;
-    };
-    document.getElementById('mapBtn').addEventListener('click', () => mapModal.classList.remove('hidden'));
-    document.getElementById('closeMapBtn').addEventListener('click', window.closeMap);
-    document.getElementById('popupNextBtn').addEventListener('click', () => {
-      mapModal.classList.remove('hidden');
-      window.selectFuturePage(2, 'Posto & Rádio');
-    });
+      updatePoiPins(scale);
+    }
+
+    function gameLoop() {
+      update();
+      render();
+      requestAnimationFrame(gameLoop);
+    }
 
     window.onload = function () {
-      // Se for tela mobile/touch, já inicia com os controles visíveis
-      if (window.innerWidth < 768 || 'ontouchstart' in window) {
-        controlsVisible = true;
-        touchControlsBar.classList.remove('hidden');
-        controlsToggleBtn.classList.add('bg-emerald-500');
-        controlsToggleBtn.classList.remove('bg-purple-500');
-      }
-      drawPortrait();
-      loop();
+      resizeCanvas();
+      gameLoop();
     };
   </script>
 </body>
