@@ -239,10 +239,66 @@
     }
 
     // =========================================================
-    // ESTADO DO MUNDO (PÁGINA 1: PONTE -> BARRAGEM -> BALNEÁRIO -> EU ❤️ ARNEIROZ)
+    // TRILHA SONORA ARCADE LONGA & SUAVE (32 PASSOS)
     // =========================================================
-    const WORLD_WIDTH = 2200;
-    const BASE_GROUND_Y = 470; // coordenada lógica vertical (escalada para caber na tela)
+    let bgmTimer = null;
+    let bgmStep = 0;
+
+    // Progressão mais longa e agradável (C - G - Am - F - C - G - F - G)
+    const melodySeq = [
+      523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25,
+      493.88, 0, 587.33, 783.99, 659.25, 0, 523.25, 493.88,
+      440.00, 0, 523.25, 659.25, 587.33, 0, 523.25, 440.00,
+      349.23, 0, 440.00, 523.25, 493.88, 0, 587.33, 0
+    ];
+    const bassSeq = [
+      130.81, 0, 0, 0, 196.00, 0, 0, 0,
+      196.00, 0, 0, 0, 146.83, 0, 0, 0,
+      110.00, 0, 0, 0, 164.81, 0, 0, 0,
+      174.61, 0, 0, 0, 196.00, 0, 0, 0
+    ];
+    const padSeq = [
+      261.63, 329.63, 392.00, 329.63, 261.63, 329.63, 392.00, 329.63,
+      246.94, 293.66, 392.00, 293.66, 246.94, 293.66, 392.00, 293.66,
+      220.00, 261.63, 329.63, 261.63, 220.00, 261.63, 329.63, 261.63,
+      174.61, 220.00, 261.63, 220.00, 196.00, 246.94, 293.66, 246.94
+    ];
+
+    function startBgm() {
+      if (bgmTimer || !soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+
+      bgmTimer = setInterval(() => {
+        if (!soundOn || !audioCtx || audioCtx.state !== 'running') return;
+        const i = bgmStep % melodySeq.length;
+        // Melodia suave (triangle, volume baixo)
+        if (melodySeq[i] > 0) playTone(melodySeq[i], 0.24, 'triangle', 0.028);
+        // Baixo aconchegante (sine)
+        if (bassSeq[i] > 0) playTone(bassSeq[i], 0.42, 'sine', 0.032);
+        // Arpejo leve de fundo
+        if (padSeq[i] > 0) playTone(padSeq[i], 0.16, 'sine', 0.014);
+        bgmStep++;
+      }, 240);
+    }
+
+    function stopBgm() {
+      if (bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+    }
+
+    window.addEventListener('pointerdown', startBgm, { once: true });
+    window.addEventListener('keydown', startBgm, { once: true });
+
+    // =========================================================
+    // CONSTANTES DO MUNDO & FÍSICA
+    // =========================================================
+    const WORLD_WIDTH = 2230;
+    const BASE_GROUND_Y = 470;
     const WATER_Y = 505;
     const GRAVITY = 0.62;
     const JUMP_FORCE = -13.2;
@@ -490,13 +546,10 @@
     document.getElementById('soundBtn').addEventListener('click', (e) => {
       soundOn = !soundOn;
       e.target.textContent = soundOn ? '🔊' : '🔇';
-    });
-
-    document.getElementById('fullscreenBtn').addEventListener('click', () => {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.();
+      if (soundOn) {
+        startBgm();
       } else {
-        document.exitFullscreen?.();
+        stopBgm();
       }
     });
 
